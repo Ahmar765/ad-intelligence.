@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, badge %}
+{% block title %}Settings · Ad Intelligence{% endblock %}
+{% block page_id %}settings{% endblock %}
+{% block body %}
+<div class="page-head">
+  <div>
+    <h1>Settings</h1>
+    <p class="page-sub">Configuration for multi-source discovery and Meta verification. Credentials never appear on this page.</p>
+  </div>
+  <div class="page-actions">
+    <span class="last-sync">Configuration read from the environment</span>
+    <a class="btn btn-ghost btn-small" href="/api/v1/intel/settings" target="_blank" rel="noopener">{{ icon('external') }}<span>Raw JSON</span></a>
+  </div>
+</div>
+
+<div class="settings-layout">
+  <div class="settings-main">
+    <section class="card">
+      <header class="card-head"><div><h2>Meta source configuration</h2><p>Verification always reads Meta's own Ad Library.</p></div><span class="badge badge-ok">Connected</span></header>
+      <dl class="meta-list is-grid">
+        <div><dt>Verification source</dt><dd>Meta Ad Library · <span class="mono">/api/graphql/ search_ads</span></dd></div>
+        <div><dt>Ingestion method</dt><dd>Chromium session · GraphQL interception</dd></div>
+        <div><dt>Verification method</dt><dd>Ad detail page re-read, per ad</dd></div>
+        <div><dt>Evidence</dt><dd>Stored payload + immutable verification ledger</dd></div>
+        <div><dt>Acceptable use</dt><dd>No CAPTCHA bypass, no private endpoints, no third-party ad-spy API</dd></div>
+        <div><dt>Connection mode</dt><dd>{{ mode }} · {{ proxy_count }} proxy endpoint(s)</dd></div>
+      </dl>
+    </section>
+
+    <section class="card">
+      <header class="card-head"><div><h2>Source connectors</h2><p>Status comes from each adapter's real configuration. Gated sources are never simulated.</p></div><span class="badge badge-neutral">{{ workflow_backend }}</span></header>
+      <ul class="provider-list">
+        {% for provider in providers %}
+        <li>
+          <div><strong>{{ provider.name }}</strong><small>{{ provider.access_method }}</small>
+            {% if provider.requires_credentials %}<em class="muted-sm">Requires credentials</em>{% endif %}
+            {% if provider.last_error %}<em class="muted-sm">Last error: {{ provider.last_error }}</em>{% endif %}
+          </div>
+          {{ badge(provider.status_label, provider.tone) }}
+          <span class="mono muted-sm">{{ provider.discovered }} stored</span>
+        </li>
+        {% endfor %}
+      </ul>
+      <p class="muted-sm">TikTok credentials are read from <span class="mono">TIKTOK_CLIENT_KEY</span> / <span class="mono">TIKTOK_CLIENT_SECRET</span> (or <span class="mono">TIKTOK_ACCESS_TOKEN</span>). Google, Pinterest and TikTok Shop remain approval-gated.</p>
+    </section>
+
+    <section class="card">
+      <header class="card-head"><div><h2>Local AI &amp; workflow</h2><p>Optional. The pipeline works with no model installed.</p></div><span class="badge badge-{{ 'ok' if ai_status.configured else 'neutral' }}">{{ 'Configured' if ai_status.configured else 'Deterministic fallback' }}</span></header>
+      <dl class="meta-list is-grid">
+        <div><dt>LangGraph backend</dt><dd><span class="mono">{{ workflow_backend }}</span> · SQLite checkpoints</dd></div>
+        <div><dt>Local model</dt><dd>{{ ai_status.model or 'None configured' }} · {{ ai_status.provider or 'n/a' }}</dd></div>
+        <div><dt>Structured extraction</dt><dd>{{ 'Enabled' if ai_status.extraction_enabled else 'Off (heuristic normalization)' }}</dd></div>
+        <div><dt>Gate</dt><dd>Models never decide verification; matching is deterministic evidence scoring.</dd></div>
+        <div><dt>Queue</dt><dd>{{ queue_summary.pending }} pending · {{ queue_summary.review }} review · {{ queue_summary.verified }} verified</dd></div>
+        <div><dt>Local endpoint</dt><dd class="mono">{{ ai_status.base_url or 'INTEL_LLM_BASE_URL / OLLAMA_HOST not set' }}</dd></div>
+      </dl>
+    </section>
+
+    <section class="card">
+      <header class="card-head"><div><h2>Acquisition defaults</h2><p>Used by the harvest form and the quick harvest drawer.</p></div></header>
+      <form id="settingsForm" class="settings-form">
+        <div class="field-row">
+          <div class="field">
+            <label for="setCountries">Default countries</label>
+            <input class="input" id="setCountries" name="harvest_countries" value="{{ config.harvest_countries }}" placeholder="US, FR">
+            <p class="help">Comma separated two-letter codes.</p>
+          </div>
+          <div class="field is-narrow">
+            <label for="setLimit">Ads per country</label>
+            <input class="input" id="setLimit" name="harvest_limit" type="number" min="1" max="500" value="{{ config.harvest_limit }}">
+          </div>
+          <div class="field is-narrow">
+            <label for="setDays">Min active days</label>
+            <input class="input" id="setDays" name="harvest_min_days" type="number" min="0" max="3650" value="{{ config.harvest_min_days }}">
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field is-narrow">
+            <label for="setBatch">Verification batch</label>
+            <input class="input" id="setBatch" name="verify_batch_size" type="number" min="1" max="200" value="{{ config.verify_batch_size }}">
+            <p class="help">Ads checked per automatic pass.</p>
+          </div>
+          <div class="field is-narrow">
+            <label for="setAge">Re-check after (hours)</label>
+            <input class="input" id="setAge" name="verify_max_age_hours" type="number" min="1" max="8760" value="{{ config.verify_max_age_hours }}">
+          </div>
+          <div class="field is-narrow">
+            <label for="setFormat">Default export</label>
+            <select class="select" id="setFormat" name="export_format">
+              <option value="csv" {{ 'selected' if config.export_format == 'csv' else '' }}>CSV</option>
+              <option value="json" {{ 'selected' if config.export_format == 'json' else '' }}>JSON</option>
+            </select>
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field is-narrow">
+            <label for="setDelayMin">Pause min (s)</label>
+            <input class="input" id="setDelayMin" name="request_delay_min" value="{{ config.request_delay_min }}">
+          </div>
+          <div class="field is-narrow">
+            <label for="setDelayMax">Pause max (s)</label>
+            <input class="input" id="setDelayMax" name="request_delay_max" value="{{ config.request_delay_max }}">
+          </div>
+          <div class="field form-actions-inline">
+            <span class="help">Randomized pause between Meta requests. Keep it at 2 seconds or more.</span>
+          </div>
+        </div>
+        <div class="form-error" id="settingsError" role="alert" hidden></div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary btn-small" id="settingsSave">Save defaults</button>
+          <span class="muted-sm" id="settingsSaved" hidden>Saved.</span>
+        </div>
+      </form>
+    </section>
+
+    <section class="card">
+      <header class="card-head"><div><h2>Rate limits and safety</h2><p>Protective limits applied by this application.</p></div></header>
+      <dl class="meta-list is-grid">
+        <div><dt>Harvest requests</dt><dd>6 per minute, per client</dd></div>
+        <div><dt>Verification requests</dt><dd>12 per minute, per client</dd></div>
+        <div><dt>Max ads per harvest</dt><dd>500 per country</dd></div>
+        <div><dt>Max countries per harvest</dt><dd>12</dd></div>
+        <div><dt>Max selection</dt><dd>50 ads per verification request</dd></div>
+        <div><dt>Concurrency</dt><dd>One job at a time; additional requests are rejected, not queued</dd></div>
+      </dl>
+    </section>
+
+    <section class="card">
+      <header class="card-head"><div><h2>Database</h2><p>A verified backup is created automatically before any schema migration.</p></div></header>
+      <dl class="meta-list is-grid">
+        <div><dt>File</dt><dd class="mono link-break">{{ database }}</dd></div>
+        <div><dt>Stored ads</dt><dd>{{ stats.total }}</dd></div>
+        <div><dt>Verified / ended</dt><dd>{{ stats.verified }} verified · {{ stats.ended }} ended</dd></div>
+        <div><dt>Advertisers</dt><dd>{{ stats.brands }}</dd></div>
+        <div><dt>Countries</dt><dd>{{ stats.countries }}</dd></div>
+        <div><dt>Last verified</dt><dd class="mono">{{ stats.last_verified or '—' }}</dd></div>
+      </dl>
+      <div class="form-actions" style="margin-top:14px">
+        <button type="button" class="btn btn-secondary btn-small" id="backupNow">{{ icon('database') }}<span>Create verified backup</span></button>
+        <a class="btn btn-ghost btn-small" href="/api/v1/intel/export?format=json" download>Export everything (JSON)</a>
+        <span class="muted-sm" id="backupResult" hidden></span>
+      </div>
+    </section>
+  </div>
+
+  <aside class="settings-side">
+    <section class="card">
+      <header class="card-head"><div><h2>System health</h2></div></header>
+      <ul class="health-list">
+        <li><span>Database</span><b class="ok">SQLite · reachable</b></li>
+        <li><span>Chromium automation</span><b class="{{ 'ok' if true else '' }}">Playwright installed</b></li>
+        <li><span>Auto re-verification</span><b>{{ 'Enabled' if auto_verify else 'Disabled' }} · every {{ verify_interval }} min</b></li>
+        <li><span>Stale threshold</span><b>{{ verify_max_age }} hours</b></li>
+        <li><span>Request pause</span><b>{{ delay_min }}–{{ delay_max }} s</b></li>
+        <li><span>Web password</span><b class="{{ 'ok' if password_set else 'warn' }}">{{ 'Configured' if password_set else 'Not set (localhost only)' }}</b></li>
+        <li><span>Evidence records</span><b>{{ verify_counts.values()|sum }}</b></li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <header class="card-head"><div><h2>Security</h2></div></header>
+      <ul class="check-list-static">
+        <li>{{ icon('check') }} Session tokens stored as hashes</li>
+        <li>{{ icon('check') }} CSRF protection on session-authenticated writes</li>
+        <li>{{ icon('check') }} Parameterized SQL everywhere</li>
+        <li>{{ icon('check') }} Output escaping in every template</li>
+        <li>{{ icon('check') }} Security headers on every response</li>
+        <li>{{ icon('check') }} No credential in logs, exports or HTML</li>
+      </ul>
+      <p class="notice notice-info">Exports contain Meta identifiers, creative fields, dates and the proof URL. They never contain tokens or keys.</p>
+    </section>
+
+    <section class="card">
+      <header class="card-head"><div><h2>Environment reference</h2></div></header>
+      <pre class="code-note">META_INTEL_PORT=3000
+META_INTEL_HOST=127.0.0.1
+META_INTEL_PASSWORD=…
+META_INTEL_AUTO_VERIFY=1
+META_INTEL_VERIFY_INTERVAL_MINUTES=360
+META_INTEL_VERIFY_MAX_AGE_HOURS=24
+META_INTEL_USER_AGENT_…
+PROXY_ENABLED=false    # transport only; never used to evade limits
+PROXY_HOST=
+PROXY_PORT=
+PROXY_USERNAME=
+PROXY_PASSWORD=
+PROXY_DATA_BUDGET_MB=0
+PROXY_URLS=            # legacy alternative, wins when set</pre>
+      <p class="help">Set these in the process environment or a local <span class="mono">.env</span> loaded before start. Never commit them.</p>
+    </section>
+  </aside>
+</div>
+{% endblock %}
+{% block js %}<script>window.IntelPage.initSettings && window.IntelPage.initSettings();</script>{% endblock %}

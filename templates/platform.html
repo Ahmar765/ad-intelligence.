@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Platform · Ad Intelligence{% endblock %}
+{% block page_heading %}Platform Workspace{% endblock %}
+{% block body %}
+<section class="card">
+  <div class="section-head"><div><p class="section-kicker">WORKSPACE</p><h2>{{ context.user.name or context.user.email }}</h2><p>Workspace {{ context.workspace_id }} · Role {{ context.user.role }}</p></div><span class="state-badge verified" id="balanceBadge">Credits: —</span></div>
+  <div class="settings-grid">
+    <div class="detail-item"><span>User</span><strong>{{ context.user.email }}</strong></div>
+    <div class="detail-item"><span>Workspace</span><strong>{{ context.workspace_id }}</strong></div>
+    <div class="detail-item"><span>Credits</span><strong id="platformBalance">—</strong></div>
+    <div class="detail-item"><span>Saved ads</span><strong id="savedCount">—</strong></div>
+  </div>
+</section>
+
+<section class="card">
+  <div class="section-head"><div><p class="section-kicker">PROVIDERS</p><h2>Data provider status</h2><p>Only Meta and Shopify detection are live. Other providers require authorized credentials.</p></div></section>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>Provider</th><th>Status</th><th>Notes</th></tr></thead>
+      <tbody id="providerRows"></tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card">
+  <div class="section-head"><div><p class="section-kicker">API</p><h2>API keys</h2><p>Create keys for /api/v1 endpoints. The key is shown only once.</p></div></div>
+  <div class="row-actions"><button class="btn btn-primary" id="createKey">Create API key</button></div>
+  <pre class="log" id="keyOutput" style="margin-top:12px">No key created yet.</pre>
+  <div class="table-wrap" style="margin-top:12px">
+    <table class="data-table"><thead><tr><th>Prefix</th><th>Name</th><th>Scopes</th><th>Created</th></tr></thead><tbody id="keyRows"></tbody></table>
+  </div>
+</section>
+
+<section class="card">
+  <div class="section-head"><div><p class="section-kicker">RESEARCH</p><h2>Saved ads</h2><p>Ads saved through the API or MCP.</p></div></div>
+  <div class="table-wrap"><table class="data-table"><thead><tr><th>Type</th><th>Item</th><th>Title</th><th>Created</th></tr></thead><tbody id="savedRows"></tbody></table></div>
+</section>
+<script>
+async function loadPlatform() {
+  const me = await fetch('/api/v1/me').then(r=>r.json());
+  if (me.ok) {
+    document.getElementById('platformBalance').textContent = me.balance;
+    document.getElementById('balanceBadge').textContent = 'Credits: ' + me.balance;
+  }
+  const providers = await fetch('/api/v1/providers').then(r=>r.json());
+  const tbody = document.getElementById('providerRows');
+  tbody.innerHTML = '';
+  (providers.providers || []).forEach(p => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${p.name}</td><td>${p.status}</td><td>${p.note}</td>`;
+    tbody.appendChild(tr);
+  });
+  const keys = await fetch('/api/v1/api-keys').then(r=>r.json());
+  const keyRows = document.getElementById('keyRows');
+  keyRows.innerHTML = '';
+  (keys.keys || []).forEach(k => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${k.key_prefix}</td><td>${k.name}</td><td>${(k.scopes||[]).join(', ')}</td><td>${k.created_at}</td>`;
+    keyRows.appendChild(tr);
+  });
+  const saved = await fetch('/api/v1/saved-ads').then(r=>r.json());
+  const savedRows = document.getElementById('savedRows');
+  savedRows.innerHTML = '';
+  document.getElementById('savedCount').textContent = (saved.items || []).length;
+  (saved.items || []).forEach(item => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${item.item_type}</td><td>${item.item_id}</td><td>${item.title || ''}</td><td>${item.created_at}</td>`;
+    savedRows.appendChild(tr);
+  });
+}
+document.getElementById('createKey').addEventListener('click', async () => {
+  const name = prompt('Key name', 'My API key');
+  if (!name) return;
+  const res = await fetch('/api/v1/api-keys', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name, scopes:['read']})});
+  const json = await res.json();
+  if (json.ok) {
+    document.getElementById('keyOutput').textContent = json.key.key;
+    loadPlatform();
+  } else {
+    document.getElementById('keyOutput').textContent = json.error || 'Failed';
+  }
+});
+loadPlatform();
+</script>
+{% endblock %}

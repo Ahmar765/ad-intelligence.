@@ -1,0 +1,323 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, badge, empty %}
+{% block title %}Report {{ execution.id }} · Ad Intelligence{% endblock %}
+{% block page_id %}reports{% endblock %}
+
+{% macro number(value) -%}{{ '{:,}'.format(value or 0) }}{%- endmacro %}
+
+{% set scraped = snapshot.filtered_totals.scraped or 0 %}
+{% set checked = snapshot.filtered_totals.checked or 0 %}
+{% set status = metrics.report_status %}
+{% set status_tone = metrics.report_status_tone %}
+
+{% block body %}
+<style>
+.meta-wrapper { max-width: 1180px; margin: 0 auto 12px; padding: 0 10px; }
+.meta { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; }
+.mhead { display:flex; align-items:center; gap:12px; margin-bottom:16px; flex-wrap:wrap; }
+.pill { display:inline-block; padding:4px 10px; border-radius:9999px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.5px; }
+.pill.ok { background:rgba(61,220,151,.12); color:var(--ok); }
+.pill.warn { background:rgba(242,182,76,.12); color:var(--warn); }
+.pill.bad { background:rgba(248,113,113,.12); color:var(--bad); }
+.mnote { font-size:13px; color:var(--muted); }
+.mgrid { display:grid; grid-template-columns:repeat(4,1fr); gap:16px 24px; }
+.mcell { display:flex; flex-direction:column; gap:3px; }
+.mk { font-size:11px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; }
+.mv { font-size:14px; font-weight:600; color:var(--text); word-break:break-word; }
+.mv.bad { color:var(--bad); }
+.sub-bar { max-width:1180px; margin:16px auto 10px; padding:0 10px; display:flex; justify-content:space-between; font-size:13px; color:var(--muted); flex-wrap:wrap; gap:8px; }
+.daybar { max-width:1180px; margin:0 auto 12px; display:flex; gap:8px; flex-wrap:wrap; align-items:center; padding:0 10px; }
+.daybar .lbl { font-size:12px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; margin-right:4px; }
+.dbtn { padding:7px 14px; border:1px solid var(--border-strong); background:var(--surface); border-radius:9999px; cursor:pointer; font-size:13px; font-weight:600; color:var(--text-soft); }
+.dbtn.on { background:var(--text); color:var(--bg); border-color:var(--text); }
+.dbtn.new.on { background:var(--ok); border-color:var(--ok); color:#06110c; }
+.dbtn.win.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+.dbtn.old.on { background:var(--bad); border-color:var(--bad); color:#fff; }
+.matchn { font-size:11px; font-weight:600; color:var(--muted); background:var(--surface-3); border-radius:9999px; padding:2px 8px; margin-left:6px; }
+.controls-bar { max-width:1180px; margin:12px auto 16px; display:flex; justify-content:center; align-items:center; gap:12px; flex-wrap:wrap; }
+.pg-btn { padding:6px 14px; border:1px solid var(--border-strong); background:var(--surface); border-radius:6px; cursor:pointer; font-size:13px; color:var(--text); }
+.pg-btn:disabled { opacity:.5; cursor:not-allowed; }
+.pn { width:50px; text-align:center; padding:4px; border:1px solid var(--border-strong); border-radius:4px; background:var(--surface); color:var(--text); }
+#list table { border-collapse:collapse; width:100%; max-width:1180px; margin:0 auto 20px; background:var(--surface); border-radius:10px; overflow:hidden; border:1px solid var(--border); }
+#list th, #list td { padding:14px 20px; text-align:left; border-bottom:1px solid var(--border); vertical-align:middle; }
+#list th { font-size:12px; color:var(--muted); font-weight:700; text-transform:uppercase; letter-spacing:.5px; background:var(--bg-elevated); }
+tr.parent { cursor:pointer; }
+tr.parent:hover td { background:var(--surface-2); }
+tr.parent.seen { opacity:.45; }
+tr.parent td img { width:72px; height:72px; object-fit:cover; border-radius:8px; background:var(--surface-3); }
+.noimg { width:72px; height:72px; border-radius:8px; background:var(--surface-3); display:inline-block; }
+.brand-title { font-weight:600; color:var(--accent); text-decoration:none; font-size:14px; }
+.brand-sub { font-size:12px; color:var(--muted); margin-top:3px; }
+.site-link { color:var(--accent); text-decoration:none; font-size:14px; font-weight:500; }
+.ads-count { font-weight:600; font-size:14px; color:var(--text); }
+.tgl { width:34px; height:34px; border:1px solid var(--border-strong); background:var(--surface); border-radius:6px; cursor:pointer; font-size:14px; flex:none; color:var(--text); }
+tr.ad-sub > td { padding:0 0 6px 54px; background:var(--bg-elevated); }
+tr.ad-sub .ads-table { margin:0; max-width:none; width:100%; border:0; border-radius:0; background:transparent; }
+.ads-table th { background:transparent; color:var(--accent); text-transform:none; font-size:14px; padding:10px 14px; }
+.ads-table td { padding:8px 14px; font-size:14px; background:transparent; }
+.ads-table img, .ads-table .noimg { width:56px; height:56px; object-fit:cover; }
+.lib-link { color:var(--accent); text-decoration:none; font-weight:500; }
+.nolink { color:var(--muted); }
+.dl { font-weight:700; white-space:nowrap; }
+.dl .b { display:inline-block; margin-left:8px; padding:2px 9px; border-radius:9999px; font-size:11px; font-weight:700; }
+.dl.new .b { background:rgba(61,220,151,.12); color:var(--ok); }
+.dl.win .b { background:rgba(77,141,255,.13); color:var(--accent); }
+.dl.old .b { background:rgba(248,113,113,.12); color:var(--bad); }
+.dl.new .n { color:var(--ok); }
+.dl.win .n { color:var(--accent); }
+.dl.old .n { color:var(--bad); }
+.days-num { font-weight:700; margin-right:6px; }
+.badge-lifecycle { display:inline-block; margin-left:4px; padding:2px 9px; border-radius:9999px; font-size:11px; font-weight:700; }
+.badge-lifecycle.new { background:rgba(61,220,151,.12); color:var(--ok); }
+.badge-lifecycle.winning { background:rgba(77,141,255,.13); color:var(--accent); }
+.badge-lifecycle.scaling { background:rgba(248,113,113,.12); color:var(--bad); }
+.noads { padding:12px 20px; color:var(--muted); font-size:13px; }
+.pagecount { padding:12px 20px; font-size:13px; color:var(--muted); display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+</style>
+
+<div class="page-head">
+  <div>
+    <h1>Competitor report</h1>
+    <p class="page-sub">
+      Execution <span class="mono">{{ execution.id }}</span> ·
+      {{ execution.query or 'advertiser research' }} ·
+      {{ execution.countries|join(', ') or 'US' }} ·
+      {{ snapshot.generated_at|replace('T',' ') }}
+    </p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-ghost btn-small" href="/api/reports/{{ execution.id }}/export?format=csv&{{ query_suffix|default('') }}" download>Download CSV</a>
+    <a class="btn btn-secondary btn-small" href="/api/reports/{{ execution.id }}/export?format=html&{{ query_suffix|default('') }}" download>Download Offline HTML</a>
+    <button class="btn btn-ghost btn-small" type="button" onclick="window.print()">Print PDF</button>
+  </div>
+</div>
+
+<div class="meta-wrapper">
+<section class="meta">
+  <div class="mhead">
+    <span class="pill {{ 'ok' if status == 'COMPLETE' else 'bad' if status in ('FAILED','CANCELLED') else 'warn' }}">{{ status }}</span>
+    <span class="mnote">{{ metrics.execution.notes or '' }}</span>
+  </div>
+  <div class="mgrid">
+    <div class="mcell"><span class="mk">Execution ID</span><span class="mv">{{ execution.id }}</span></div>
+    <div class="mcell"><span class="mk">Scanned</span><span class="mv" title="{{ execution.started or '' }} to {{ execution.finished or '' }}">{{ (execution.started or '')[:10] or '—' }} → {{ (execution.finished or execution.started or '')[:10] or '—' }} · {{ execution.countries|join(', ') or 'US' }}</span></div>
+    <div class="mcell"><span class="mk">Scraped at</span><span class="mv">{{ (metrics.job.started or execution.started or '')|replace('T',' ') or '—' }}</span></div>
+    <div class="mcell"><span class="mk">Verified at</span><span class="mv">{{ (metrics.job.ended or execution.finished or '')|replace('T',' ') or 'not recorded' }}</span></div>
+    <div class="mcell"><span class="mk">Source</span><span class="mv">{{ execution.sources|join(', ') or 'Meta Ad Library' }}</span></div>
+    <div class="mcell"><span class="mk">Count interpretation</span><span class="mv">{{ metrics.interpretation.counts }}</span></div>
+    {% for item in metrics.metrics %}
+    <div class="mcell"><span class="mk">{{ item.label }}</span><span class="mv">{{ item.value if item.value is not none else 'NOT RECORDED' }}{% if item.unit == '%' and item.value is not none %}%{% endif %}{% if item.unit == 's' and item.value is not none %} s{% endif %}</span></div>
+    {% endfor %}
+  </div>
+</section>
+</div>
+
+<div class="sub-bar">
+  <span id="tab-count">0 competitors in this tab</span>
+  <span>Clicked rows turn grey · saved in this browser</span>
+</div>
+
+<div class="daybar" id="daybar">
+  <span class="lbl">Days live</span>
+  <button class="dbtn on" data-f="all">All ads</button>
+  <button class="dbtn new" data-f="new">New Tests · 1-4 d</button>
+  <button class="dbtn win" data-f="win">Winning Trajectory · 5-12 d</button>
+  <button class="dbtn old" data-f="old">Scaling / Old · >12 d</button>
+</div>
+
+<div class="controls-bar" id="pg1"></div>
+<div id="list">
+<table>
+  <thead><tr><th>Ads Library</th><th>Site</th><th>Active Ads</th></tr></thead>
+  <tbody>
+  {% for c in snapshot.filtered %}
+    {% set buckets = [] %}
+    {% for ad in c.ads %}
+      {% if ad.verification_status == 'META_VERIFIED' and ad.days_live is not none %}
+        {% if ad.days_live <= 4 %}{% set _ = buckets.append('new') %}
+        {% elif ad.days_live <= 12 %}{% set _ = buckets.append('win') %}
+        {% else %}{% set _ = buckets.append('old') %}{% endif %}
+      {% endif %}
+    {% endfor %}
+    {% set bucket_list = buckets|unique|list %}
+    <tr data-k="{{ c.key }}" class="parent" data-buckets="{{ bucket_list|join(',') }}">
+      <td>
+        <div style="display:flex;gap:14px;align-items:center;">
+          {% if c.ads %}<button class="tgl" title="Show this page's ads">{{ '▼' if false else '▶' }}</button>{% else %}<span style="width:34px;flex:none"></span>{% endif %}
+          {% if c.ads and c.ads[0].media_url and '://video' not in c.ads[0].media_url %}<img src="{{ c.ads[0].media_url }}" onerror="this.outerHTML='<div class=noimg></div>'" alt="">{% else %}<div class="noimg"></div>{% endif %}
+          <div>
+            <a class="brand-title" target="_blank" href="{{ c.ads[0].meta_url if c.ads and c.ads[0].meta_url else 'https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=ALL&is_targeted_country=false&media_type=all&search_type=page&view_all_page_id=' ~ (c.page_id or '') }}">Ads Library</a>
+            <div class="brand-sub">{{ c.advertiser }}</div>
+          </div>
+        </div>
+      </td>
+      <td>
+        {% if c.domain %}<a class="site-link" target="_blank" href="https://{{ c.domain }}">{{ c.domain }}</a>{% else %}-{% endif %}
+      </td>
+      <td class="ads-count" title="Meta-reported result count; verification: {{ 'verified' if c.ads_verified else 'unverified' }}">
+        {{ c.ads_active if c.ads_active is not none else '—' }}
+        {% if bucket_list %}<span class="matchn">{{ bucket_list|length }} groups</span>{% endif %}
+      </td>
+    </tr>
+    {% if c.ads %}
+    <tr class="ad-sub" data-p="{{ c.key }}" style="display:none">
+      <td colspan="3">
+        <table class="ads-table">
+          <thead><tr><th>Ad preview</th><th>Ad link</th><th>Page URL</th><th>Launched</th><th>Days live</th></tr></thead>
+          <tbody>
+          {% for ad in c.ads if ad.verification_status == 'META_VERIFIED' %}
+            {% set _b = 'new' if ad.days_live is not none and ad.days_live <= 4 else 'win' if ad.days_live is not none and ad.days_live <= 12 else 'old' if ad.days_live is not none else '' %}
+            <tr data-bucket="{{ _b }}">
+              <td>{% if ad.media_url and '://video' not in ad.media_url %}<img src="{{ ad.media_url }}" onerror="this.outerHTML='<div class=noimg></div>'" alt="" loading="lazy">{% else %}<div class="noimg"></div>{% endif %}</td>
+              <td>
+                {% if ad.meta_ad_id %}
+                  <a class="lib-link" target="_blank" href="https://www.facebook.com/ads/library/?id={{ ad.meta_ad_id }}">Library ID {{ ad.meta_ad_id }}</a>
+                {% else %}
+                  <span class="nolink">Library ID not provided</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if ad.landing_url %}
+                  <a class="lib-link" target="_blank" href="{{ ad.landing_url }}">{{ ad.domain or 'landing page' }}</a>
+                {% else %}
+                  <span class="nolink">(no link read)</span>
+                {% endif %}
+              </td>
+              <td>{{ ad.launch_date or '—' }}</td>
+              <td>
+                {% if ad.days_live is not none %}
+                  {% set b = 'new' if ad.days_live <= 4 else 'win' if ad.days_live <= 12 else 'old' %}
+                  <span class="days-num">{{ ad.days_live }} d</span> <span class="badge-lifecycle {{ 'new' if b=='new' else 'winning' if b=='win' else 'scaling' }}">{{ 'New test' if b=='new' else 'Winning' if b=='win' else 'Scaling' }}</span>
+                {% else %}—{% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+          {% if not c.ads_verified %}
+            <tr><td colspan="5" class="noads">No Meta-verified ad for this competitor yet.</td></tr>
+          {% endif %}
+          </tbody>
+        </table>
+      </td>
+    </tr>
+    {% endif %}
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<div class="controls-bar" id="pg2"></div>
+
+<script>
+(function () {
+  'use strict';
+  var STORAGE_KEY = 'seen_' + {{ execution.id|tojson }};
+  var seen = {};
+  try { seen = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch (e) {}
+  var dayFilter = 'all';
+  var page = 1;
+  var pageSize = 25;
+  var openRows = {};
+
+  function bucketsOf(row) { return (row.getAttribute('data-buckets') || '').split(',').filter(Boolean); }
+  function allParents() { return Array.prototype.slice.call(document.querySelectorAll('#list tr.parent')); }
+
+  function filteredParents() {
+    var list = allParents();
+    if (dayFilter !== 'all') {
+      list = list.filter(function (r) { return bucketsOf(r).indexOf(dayFilter) !== -1; });
+    }
+    return list;
+  }
+
+  function renderPagination(total) {
+    var pages = Math.max(1, Math.ceil(total / pageSize));
+    if (page > pages) page = pages;
+    if (page < 1) page = 1;
+    var html = '<button class="pg-btn"' + (page <= 1 ? ' disabled' : '') + ' onclick="window._reportSetPage(' + (page - 1) + ')">&lt; Prev</button> ' +
+      '<span>Page <input class="pn" type="number" value="' + page + '" onchange="window._reportSetPage(this.value)"> / ' + pages + ' (' + total + ' competitors)</span> ' +
+      '<button class="pg-btn"' + (page >= pages ? ' disabled' : '') + ' onclick="window._reportSetPage(' + (page + 1) + ')">Next &gt;</button>';
+    document.getElementById('pg1').innerHTML = html;
+    document.getElementById('pg2').innerHTML = html;
+  }
+
+  function render() {
+    var parents = filteredParents();
+    document.getElementById('tab-count').textContent = parents.length + ' competitors in this tab';
+    var pages = Math.max(1, Math.ceil(parents.length / pageSize));
+    if (page > pages) page = pages;
+    var start = (page - 1) * pageSize;
+    var visible = parents.slice(start, start + pageSize);
+    var visibleKeys = {};
+    visible.forEach(function (r) { visibleKeys[r.getAttribute('data-k')] = true; });
+
+    allParents().forEach(function (r) {
+      var key = r.getAttribute('data-k');
+      var sub = document.querySelector('tr.ad-sub[data-p="' + key.replace(/"/g, '\\"') + '"]');
+      var show = !!visibleKeys[key];
+      r.style.display = show ? '' : 'none';
+      if (sub) {
+        sub.style.display = (show && (openRows[key] || dayFilter !== 'all')) ? '' : 'none';
+        if (show) {
+          Array.prototype.forEach.call(sub.querySelectorAll('tr[data-bucket]'), function (ar) {
+            var b = ar.getAttribute('data-bucket') || '';
+            ar.style.display = (dayFilter === 'all' || b === dayFilter || b === '') ? '' : 'none';
+          });
+        }
+      }
+      if (seen[key]) r.classList.add('seen'); else r.classList.remove('seen');
+    });
+
+    renderPagination(parents.length);
+  }
+
+  window._reportSetPage = function (p) {
+    page = parseInt(p) || 1;
+    render();
+    window.scrollTo(0, 0);
+  };
+
+  document.getElementById('daybar').addEventListener('click', function (e) {
+    var btn = e.target.closest('.dbtn');
+    if (!btn) return;
+    dayFilter = btn.getAttribute('data-f');
+    Array.prototype.forEach.call(document.querySelectorAll('.dbtn'), function (b) {
+      b.classList.toggle('on', b === btn);
+    });
+    page = 1;
+    render();
+  });
+
+  document.addEventListener('click', function (e) {
+    var parent = e.target.closest('tr.parent');
+    if (parent && !e.target.closest('a, button')) {
+      var pk = parent.getAttribute('data-k');
+      openRows[pk] = !openRows[pk];
+      var sub = document.querySelector('tr.ad-sub[data-p="' + pk.replace(/"/g, '\\"') + '"]');
+      if (sub) sub.style.display = (openRows[pk] || dayFilter !== 'all') ? '' : 'none';
+      var t = parent.querySelector('.tgl');
+      if (t) t.textContent = openRows[pk] ? '▼' : '▶';
+      return;
+    }
+    var link = e.target.closest('a');
+    if (!link) return;
+    var tr = link.closest('tr.parent');
+    if (!tr) return;
+    var k = tr.getAttribute('data-k');
+    tr.classList.add('seen');
+    seen[k] = 1;
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(seen)); } catch (x) {}
+  });
+
+  render();
+})();
+</script>
+{% endblock %}
+
+{% block js %}
+<script>
+(function () {
+  if (/(?:^|[?&])print=1(?:&|$)/.test(window.location.search)) {
+    setTimeout(function () { window.print(); }, 400);
+  }
+})();
+</script>
+{% endblock %}

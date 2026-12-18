@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Trends · Ad Intelligence{% endblock %}
+{% block page_heading %}Trends{% endblock %}
+{% block body %}
+<section class="card">
+  <div class="section-head"><div><p class="section-kicker">TRENDS</p><h2>Emerging ad momentum</h2><p>Derived from observed ad longevity and scale score. No external trend provider is configured.</p></div></div>
+  <div class="table-wrap"><table class="data-table"><thead><tr><th>Advertiser</th><th>Momentum</th><th>Days active</th><th>Score</th></tr></thead><tbody id="trendRows"></tbody></table></div>
+</section>
+<script>
+async function loadTrends(){const r=await fetch('/api/v1/trends');const j=await r.json();const tb=document.getElementById('trendRows');tb.innerHTML='';(j.trends||[]).forEach(t=>{const tr=document.createElement('tr');tr.innerHTML=`<td>${t.page_name||t.ad_archive_id}</td><td>${t.momentum}</td><td>${t.days_active}</td><td>${t.score}</td>`;tb.appendChild(tr);});}
+loadTrends();
+</script>
+{% endblock %}

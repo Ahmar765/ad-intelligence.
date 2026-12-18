@@ -1,0 +1,24 @@
+{% macro icon(name, cls='') -%}
+<svg class="ic {{ cls }}" aria-hidden="true"><use href="#ic-{{ name }}"/></svg>
+{%- endmacro %}
+
+{% macro badge(label, tone='neutral', extra='') -%}
+<span class="badge badge-{{ tone }} {{ extra }}">{{ label }}</span>
+{%- endmacro %}
+
+{% macro empty(title, body, action_href='', action_label='') -%}
+<div class="empty-state">
+  <span class="empty-mark" aria-hidden="true"><svg class="ic"><use href="#ic-library"/></svg></span>
+  <strong>{{ title }}</strong>
+  <p>{{ body }}</p>
+  {% if action_href %}<a class="btn btn-secondary btn-small" href="{{ action_href }}">{{ action_label }}</a>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro tone_for(state) -%}
+{{ {'DIRECT_META_VERIFIED':'ok','ENDED':'neutral','PENDING':'warn','NEEDS_RE_VERIFICATION':'warn','VERIFICATION_FAILED':'bad','SOURCE_UNAVAILABLE':'bad','NOT_FOUND_IN_SOURCE':'bad'}.get(state, 'warn') }}
+{%- endmacro %}
+
+{% macro job_status(status) -%}
+{{ {'running':'warn','queued':'warn','completed':'ok','failed':'bad','cancelled':'neutral'}.get(status, 'neutral') }}
+{%- endmacro %}

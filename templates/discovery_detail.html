@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, badge %}
+{% block title %}{{ candidate.advertiser or candidate.id }} · Discovery · Ad Intelligence{% endblock %}
+{% block page_id %}discovery{% endblock %}
+{% block body %}
+<a class="text-link back-link" href="/inbox">{{ icon('chevron', 'flip') }}<span>Back to Discovery Inbox</span></a>
+
+<div class="page-head detail-head">
+  <div>
+    <div class="detail-title-row">
+      <h1>{{ candidate.advertiser or 'Unknown advertiser' }}</h1>
+      {{ badge(candidate.status_label, candidate.status_tone) }}
+      <span class="badge badge-neutral">{{ candidate.source }}</span>
+      {% if candidate.confidence %}<span class="badge badge-neutral mono">score {{ '%.2f'|format(candidate.confidence) }}</span>{% endif %}
+    </div>
+    <p class="page-sub mono">{{ candidate.source_ad_id }}{% if candidate.country %} · {{ candidate.country }}{% endif %} · collected {{ candidate.collected_at|replace('T',' ') }}</p>
+  </div>
+  <div class="page-actions">
+    {% if candidate.source_url %}<a class="btn btn-ghost btn-small" href="{{ candidate.source_url }}" target="_blank" rel="noopener noreferrer">{{ icon('external') }}<span>Open original</span></a>{% endif %}
+    {% if candidate.meta_ad_id %}<a class="btn btn-ghost btn-small" href="https://www.facebook.com/ads/library/?id={{ candidate.meta_ad_id }}" target="_blank" rel="noopener noreferrer">{{ icon('facebook') }}<span>Open on Meta</span></a>{% endif %}
+    {% if candidate.verification_status != 'META_VERIFIED' %}
+    <button type="button" class="btn btn-primary btn-small" id="verifyCandidate" data-candidate="{{ candidate.id }}">{{ icon('shield') }}<span>Verify on Meta</span></button>
+    {% endif %}
+  </div>
+</div>
+
+<div class="detail-grid">
+  <div class="detail-main">
+    <section class="panel" aria-labelledby="creativeTitle">
+      <div class="panel-head"><h2 id="creativeTitle">Creative</h2><span class="muted-sm">{{ candidate.format or 'Format unknown' }}</span></div>
+      <div class="media-frame">
+        {% if candidate.media_url and '://video' not in candidate.media_url %}
+          <img src="{{ candidate.media_url }}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+          <span class="media-fallback" style="display:none">{{ icon('image') }} Media expired or unavailable. The record is intact.</span>
+        {% else %}
+          <span class="media-fallback">{{ icon('image') }} No creative preview was provided by the source.</span>
+        {% endif %}
+      </div>
+      <div class="chip-row detail-tags">
+        <span class="tag">{{ candidate.format or 'UNKNOWN' }}</span>
+        {% for platform in candidate.publisher_platforms %}<span class="tag">{{ platform }}</span>{% endfor %}
+        {% if candidate.domain %}<span class="tag">{{ candidate.domain }}</span>{% endif %}
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="contentTitle">
+      <div class="panel-head"><h2 id="contentTitle">Original source content</h2><span class="badge badge-neutral">Immutable provenance</span></div>
+      <dl class="meta-list">
+        <div><dt>Headline</dt><dd>{{ candidate.headline or '—' }}</dd></div>
+        <div><dt>Primary text</dt><dd class="pre-wrap">{{ candidate.ad_text or '—' }}</dd></div>
+        <div><dt>CTA</dt><dd>{{ candidate.cta or '—' }}</dd></div>
+        <div><dt>Landing URL</dt><dd class="mono wrap">{% if candidate.landing_url %}<a href="{{ candidate.landing_url }}" target="_blank" rel="noopener noreferrer">{{ candidate.landing_url }}</a>{% else %}—{% endif %}</dd></div>
+        <div><dt>Published</dt><dd>{{ candidate.published_at or '—' }}</dd></div>
+        <div><dt>Source record</dt><dd class="mono">{{ candidate.source_url or '—' }}</dd></div>
+      </dl>
+      <p class="muted-sm">Normalized fields never replace this original record; every observation is appended separately.</p>
+    </section>
+
+    <section class="panel" aria-labelledby="evidenceTitle">
+      <div class="panel-head"><div><h2 id="evidenceTitle">Verification evidence</h2><p class="muted-sm">{{ candidate.evidence|length }} recent attempt(s), newest first.</p></div></div>
+      {% if candidate.evidence %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Checked</th><th>Outcome</th><th>Method</th><th>Response</th><th>Signals</th><th>Error</th></tr></thead>
+          <tbody>
+          {% for row in candidate.evidence %}
+            <tr>
+              <td class="muted-sm">{{ row.checked_at|replace('T',' ') }}</td>
+              <td>{{ badge(row.status_label, row.status_tone) }}</td>
+              <td class="mono muted-sm">{{ row.method }}</td>
+              <td class="mono">{{ row.response_status or '—' }}</td>
+              <td class="muted-sm">
+                {% for signal in row.signals %}
+                  <div><b>{{ signal.name }}</b>: {{ signal.value }}{% if signal.note %} <span class="muted-sm">— {{ signal.note }}</span>{% endif %}</div>
+                {% else %}—{% endfor %}
+              </td>
+              <td class="muted-sm clamp-2">{{ row.error or '—' }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="muted-sm">No verification attempt has been recorded for this candidate yet.</p>
+      {% endif %}
+    </section>
+
+    <section class="panel" aria-labelledby="observationsTitle">
+      <div class="panel-head"><h2 id="observationsTitle">Source observations</h2><span class="muted-sm">{{ candidate.observations|length }} recent</span></div>
+      <ul class="timeline">
+        {% for item in candidate.observations %}
+        <li><span class="mono">{{ item.observed_at|replace('T',' ') }}</span><span>{{ item.payload.advertiser or candidate.advertiser }}</span><span class="muted-sm">job {{ item.job_id or '—' }}</span></li>
+        {% else %}<li class="muted-sm">No observation recorded.</li>{% endfor %}
+      </ul>
+    </section>
+  </div>
+
+  <aside class="detail-aside">
+    <section class="panel">
+      <div class="panel-head"><h2>Identity</h2></div>
+      <dl class="meta-list">
+        <div><dt>Candidate ID</dt><dd class="mono wrap">{{ candidate.id }}</dd></div>
+        <div><dt>Source</dt><dd>{{ candidate.source }}</dd></div>
+        <div><dt>Source ad ID</dt><dd class="mono">{{ candidate.source_ad_id }}</dd></div>
+        <div><dt>Advertiser</dt><dd>{{ candidate.advertiser or '—' }}</dd></div>
+        <div><dt>Page ID</dt><dd class="mono">{{ candidate.page_id or candidate.meta.page_id if candidate.meta else candidate.page_id or '—' }}</dd></div>
+        <div><dt>Country</dt><dd>{{ candidate.country or '—' }}</dd></div>
+        <div><dt>Meta ad ID</dt><dd class="mono">{{ candidate.meta_ad_id or 'Not matched' }}</dd></div>
+      </dl>
+    </section>
+
+    <section class="panel verify-summary">
+      <div class="panel-head"><h2>Verification</h2></div>
+      {{ badge(candidate.status_label, candidate.status_tone) }}
+      <dl class="meta-list">
+        <div><dt>Confidence</dt><dd>{{ '%.2f'|format(candidate.confidence or 0) }}</dd></div>
+        <div><dt>Verified at</dt><dd>{{ candidate.verified_at|replace('T',' ') if candidate.verified_at else '—' }}</dd></div>
+        <div><dt>Queue state</dt><dd>{{ candidate.queue.status if candidate.queue else '—' }}</dd></div>
+        <div><dt>Attempts</dt><dd>{{ candidate.queue.attempts if candidate.queue else 0 }}</dd></div>
+        {% if candidate.queue and candidate.queue.last_error %}<div><dt>Last error</dt><dd class="muted-sm">{{ candidate.queue.last_error }}</dd></div>{% endif %}
+      </dl>
+      {% if candidate.matches %}
+      <p class="legend-sub">Matching signals</p>
+      {% for signal in candidate.matches[0].signals %}
+        <div class="signal-row"><span>{{ signal.name }}</span><b>{{ signal.value }}</b><em class="mono">+{{ '%.2f'|format(signal.weight or 0) }}</em></div>
+      {% endfor %}
+      {% if candidate.matches[0].signals %}<p class="muted-sm">Decision: {{ candidate.matches[0].decision }} · score {{ '%.2f'|format(candidate.matches[0].score or 0) }}</p>{% endif %}
+      {% endif %}
+    </section>
+
+    {% if candidate.meta %}
+    <section class="panel">
+      <div class="panel-head"><h2>Meta record</h2><span class="badge badge-ok">Proof</span></div>
+      <dl class="meta-list">
+        <div><dt>Meta ad ID</dt><dd class="mono">{{ candidate.meta.ad_archive_id }}</dd></div>
+        <div><dt>Page</dt><dd>{{ candidate.meta.page_name or '—' }}</dd></div>
+        <div><dt>Placements</dt><dd>{{ candidate.meta.publisher_platforms|join(', ') or '—' }}</dd></div>
+        <div><dt>Meta status</dt><dd>{{ candidate.meta.verification_label }}</dd></div>
+        <div><dt>Days active</dt><dd>{{ candidate.meta.days_active }}</dd></div>
+        <div><dt>Landing domain</dt><dd>{{ candidate.meta.domain or '—' }}</dd></div>
+      </dl>
+      <a class="text-link" href="/ad-vault/{{ candidate.meta.ad_archive_id }}">Open Meta advertisement {{ icon('chevron') }}</a>
+    </section>
+    {% endif %}
+
+    <section class="panel">
+      <div class="panel-head"><h2>Workflow</h2></div>
+      <ul class="timeline">
+        {% for item in candidate.checkpoints %}
+        <li><span class="mono">{{ item.created_at|replace('T',' ') }}</span><span>{{ item.node }}</span></li>
+        {% else %}<li class="muted-sm">No checkpoint recorded for this candidate yet.</li>{% endfor %}
+      </ul>
+      <p class="muted-sm">LangGraph checkpoints are persisted in SQLite, so a restart does not lose workflow state.</p>
+    </section>
+  </aside>
+</div>
+{% endblock %}
+{% block js %}<script>window.IntelPage.initDiscoveryDetail && window.IntelPage.initDiscoveryDetail();</script>{% endblock %}

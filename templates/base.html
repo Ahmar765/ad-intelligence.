@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080b12">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="csrf-token" content="{{ request.cookies.get('csrf_token','') }}">
+  <title>{% block title %}{{ page_title or 'Dashboard' }} · Ad Intelligence{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='20261215a') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='intel-reports.css', v='20261215a') }}">
+</head>
+<body data-page="{% block page_id %}dashboard{% endblock %}" data-running="{{ '1' if running else '0' }}">
+
+<svg class="svg-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="ic-dashboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="8.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="5.5" rx="2"/><rect x="3" y="14.5" width="7.5" height="6.5" rx="2"/><rect x="13.5" y="11.5" width="7.5" height="9.5" rx="2"/></symbol>
+  <symbol id="ic-library" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M9.5 9.5V20M15 9.5V20"/></symbol>
+  <symbol id="ic-harvest" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v10"/><path d="M8.5 9.5 12 13l3.5-3.5"/><path d="M4 15v3.5A2.5 2.5 0 0 0 6.5 21h11A2.5 2.5 0 0 0 20 18.5V15"/></symbol>
+  <symbol id="ic-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7.5 3v5.2c0 4.6-3 8-7.5 9.8-4.5-1.8-7.5-5.2-7.5-9.8V6z"/><path d="m8.8 11.8 2.2 2.2 4.2-4.2"/></symbol>
+  <symbol id="ic-history" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3.5 4.5V9H8"/><path d="M12 7.5V12l3 1.8"/></symbol>
+  <symbol id="ic-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3.1"/><path d="M12 2.6v2.8M12 18.6v2.8M2.6 12h2.8M18.6 12h2.8M5.3 5.3l2 2M16.7 16.7l2 2M18.7 5.3l-2 2M7.3 16.7l-2 2"/></symbol>
+  <symbol id="ic-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="6.8"/><path d="M20 20l-3.9-3.9"/></symbol>
+  <symbol id="ic-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="ic-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.2 6.1"/><path d="M20 4.5V11h-6.4"/></symbol>
+  <symbol id="ic-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><path d="m8 10.5 4 4 4-4"/><path d="M4 17.5V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1.5"/></symbol>
+  <symbol id="ic-external" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M18 14v4.5A2.5 2.5 0 0 1 15.5 21h-9A2.5 2.5 0 0 1 4 18.5v-9A2.5 2.5 0 0 1 6.5 7H11"/></symbol>
+  <symbol id="ic-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.2"/><path d="M15.5 5.5A2.2 2.2 0 0 0 13.3 3.3H6.2A2.2 2.2 0 0 0 4 5.5v7.1a2.2 2.2 0 0 0 2.2 2.2"/></symbol>
+  <symbol id="ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 6.5"/></symbol>
+  <symbol id="ic-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 21 20H3z"/><path d="M12 9.5v4.5M12 17.2h.01"/></symbol>
+  <symbol id="ic-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.6"/><path d="M12 7.4V12l3.2 1.9"/></symbol>
+  <symbol id="ic-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8.6"/><path d="M3.6 12h16.8M12 3.4c2.4 2.4 3.6 5.4 3.6 8.6s-1.2 6.2-3.6 8.6c-2.4-2.4-3.6-5.4-3.6-8.6s1.2-6.2 3.6-8.6z"/></symbol>
+  <symbol id="ic-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.8"/></symbol>
+  <symbol id="ic-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></symbol>
+  <symbol id="ic-image" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="2.4"/><circle cx="8.6" cy="9.6" r="1.5"/><path d="M4 17 9 12l4.2 4.2 2.6-2.4L20 18"/></symbol>
+  <symbol id="ic-play" viewBox="0 0 24 24" fill="currentColor"><path d="M8.5 5.5v13l10-6.5z"/></symbol>
+  <symbol id="ic-layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="m12 3 8.5 4.5L12 12 3.5 7.5z"/><path d="m4 12.5 8 4.2 8-4.2"/><path d="m4 16.8 8 4.2 8-4.2"/></symbol>
+  <symbol id="ic-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="ic-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="ic-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="ic-filter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6.2 7.4v5.4l-3.6 1.8v-7.2z"/></symbol>
+  <symbol id="ic-facebook" viewBox="0 0 24 24" fill="currentColor"><path d="M13.4 21v-7.6h2.7l.4-3.1h-3.1V8.3c0-.9.3-1.5 1.6-1.5h1.6V4.1c-.3 0-1.3-.1-2.4-.1-2.4 0-4.1 1.4-4.1 4.1v2.2H7.4v3.1h2.7V21z"/></symbol>
+  <symbol id="ic-database" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><ellipse cx="12" cy="6" rx="8" ry="3.2"/><path d="M4 6v12c0 1.8 3.6 3.2 8 3.2s8-1.4 8-3.2V6"/><path d="M4 12c0 1.8 3.6 3.2 8 3.2s8-1.4 8-3.2"/></symbol>
+  <symbol id="ic-report" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/></symbol>
+  <symbol id="ic-target" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.4"/><circle cx="12" cy="12" r="4.6"/><circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="ic-sparkle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 13.9 9l5.6 1.9-5.6 1.9L12 18.4l-1.9-5.6L4.5 11 10 9z"/><path d="M18.5 16.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></symbol>
+</svg>
+
+<a class="skip-link" href="#main-content">Skip to content</a>
+
+<div class="app-shell" id="appShell">
+  <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+    <div class="side-head">
+      <a class="brand" href="/" aria-label="Ad Intelligence dashboard">
+        <span class="brand-mark" aria-hidden="true"><i></i></span>
+        <span class="brand-copy">
+          <strong>Ad Intelligence</strong>
+          <small>Find winning ads</small>
+        </span>
+      </a>
+      <button type="button" class="side-collapse" id="collapseSidebar" aria-label="Collapse sidebar" aria-expanded="true" title="Collapse sidebar">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m15 5-7 7 7 7"/></svg>
+      </button>
+    </div>
+
+    <a class="btn btn-primary btn-new" href="/research" data-tip="Start new research">
+      <svg class="ic" aria-hidden="true"><use href="#ic-plus"/></svg><span>Start New Research</span>
+    </a>
+
+    <nav class="side-nav" aria-label="Primary">
+      <p class="side-label">Menu</p>
+      <a href="/" class="side-link {{ 'is-on' if active_nav == 'dashboard' else '' }}" title="Dashboard">
+        <svg class="ic" aria-hidden="true"><use href="#ic-dashboard"/></svg><span>Dashboard</span>
+      </a>
+      <a href="/research" class="side-link {{ 'is-on' if active_nav == 'discover' else '' }}" title="New Research">
+        <svg class="ic" aria-hidden="true"><use href="#ic-search"/></svg><span>New Research</span>
+      </a>
+      <a href="/ad-vault" class="side-link {{ 'is-on' if active_nav in ('verified', 'library') else '' }}" title="Ad Vault">
+        <svg class="ic" aria-hidden="true"><use href="#ic-library"/></svg><span>Ad Vault</span>
+      </a>
+      <a href="/competitors" class="side-link {{ 'is-on' if active_nav == 'competitors' else '' }}" title="Competitors">
+        <svg class="ic" aria-hidden="true"><use href="#ic-target"/></svg><span>Competitors</span>
+      </a>
+      <a href="/reports" class="side-link {{ 'is-on' if active_nav == 'reports' else '' }}" title="Reports">
+        <svg class="ic" aria-hidden="true"><use href="#ic-report"/></svg><span>Reports</span>
+      </a>
+    </nav>
+
+    <div class="side-foot">
+      <div class="engine-card">
+        <span class="engine-line"><i class="dot dot-ok" aria-hidden="true"></i>Local Engine</span>
+        <p>Search a niche, pick your countries, and get a verified competitor report.</p>
+      </div>
+      <div class="side-source">
+        <span class="badge badge-source"><svg class="ic" aria-hidden="true"><use href="#ic-shield"/></svg>Meta verified</span>
+      </div>
+    </div>
+  </aside>
+
+  <div class="sidebar-scrim" id="sidebarScrim" hidden></div>
+
+  <div class="main-col">
+    <header class="topbar">
+      <button type="button" class="icon-btn menu-btn" id="openSidebar" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false">
+        <svg class="ic" aria-hidden="true"><use href="#ic-menu"/></svg>
+      </button>
+      <div class="crumbs" aria-label="Breadcrumb">
+        <span class="crumb-kicker">{{ page_kicker }}</span>
+        <span class="crumb-sep" aria-hidden="true">/</span>
+        <span class="crumb-now">{{ page_heading }}</span>
+      </div>
+      <div class="topbar-actions">
+        <span class="top-status" id="topStatus" title="Service status">
+          <i class="dot dot-ok" aria-hidden="true"></i><span>Online</span>
+        </span>
+        <a class="btn btn-ghost btn-small" href="/research">
+          <svg class="ic" aria-hidden="true"><use href="#ic-search"/></svg><span class="hide-sm">New Research</span>
+        </a>
+      </div>
+    </header>
+
+    <main class="page-content" id="main-content">
+      {% block body %}{% endblock %}
+    </main>
+
+    <footer class="app-footer">
+      <span>Ad Intelligence · winning ads found and verified on Meta</span>
+      <span>{{ stats.total }} stored records · {{ queue_counts.verified }} verified</span>
+    </footer>
+  </div>
+</div>
+
+<!-- quick discovery drawer -->
+<aside class="harvest-drawer" id="harvest-drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" hidden>
+  <header class="drawer-head">
+    <div>
+      <p class="section-kicker">Quick discovery</p>
+      <h2 id="drawerTitle">Discover from Meta</h2>
+      <p class="muted-sm">Find ads for a keyword and country, then verify them on Meta automatically.</p>
+    </div>
+    <button type="button" class="icon-btn" id="closeHarvest" aria-label="Close panel">
+      <svg class="ic" aria-hidden="true"><use href="#ic-close"/></svg>
+    </button>
+  </header>
+  <div class="drawer-body">
+    <form id="quickHarvestForm" class="stack" autocomplete="off">
+      <div class="field">
+        <label for="quickQuery">Product or niche keyword</label>
+        <input class="input" id="quickQuery" name="query" maxlength="120" placeholder="e.g. linen dress">
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="quickCountries">Countries</label>
+          <input class="input" id="quickCountries" name="countries" value="US" placeholder="US, FR">
+        </div>
+        <div class="field is-narrow">
+          <label for="quickLimit">Ads per country</label>
+          <input class="input" id="quickLimit" name="limit" type="number" value="60" min="1" max="500">
+        </div>
+      </div>
+      <input type="hidden" id="quickPages" value="">
+      <div class="form-error" id="quickError" role="alert" hidden></div>
+      <div class="drawer-progress" id="quickProgress" hidden>
+        <div class="job-line"><span id="quickPhase">Starting…</span><span id="quickCount" class="mono">0</span></div>
+        <div class="progress-rail"><div class="progress-fill" id="quickFill"></div></div>
+        <div class="row-actions">
+          <button type="button" class="btn btn-small btn-ghost" id="quickStop">Stop</button>
+          <a class="btn btn-small btn-secondary" href="/reports">View reports</a>
+        </div>
+      </div>
+    </form>
+  </div>
+  <footer class="drawer-foot">
+    <button class="btn btn-primary" type="submit" form="quickHarvestForm" id="quickSubmit">Discover candidates</button>
+    <button type="button" class="btn btn-ghost" id="quickCancel">Close</button>
+  </footer>
+</aside>
+
+<!-- generic confirm dialog -->
+<div class="modal-scrim" id="confirmScrim" hidden></div>
+<div class="modal" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" hidden>
+  <h3 id="confirmTitle">Are you sure?</h3>
+  <p id="confirmBody" class="muted-sm"></p>
+  <div class="modal-foot">
+    <button type="button" class="btn btn-ghost" id="confirmNo">Cancel</button>
+    <button type="button" class="btn btn-primary" id="confirmYes">Confirm</button>
+  </div>
+</div>
+
+<!-- job detail dialog -->
+<div class="modal-scrim" id="jobScrim" hidden></div>
+<div class="modal modal-wide" id="jobModal" role="dialog" aria-modal="true" aria-labelledby="jobModalTitle" hidden>
+  <header class="modal-head">
+    <div><p class="section-kicker">Run details</p><h3 id="jobModalTitle">Research run</h3></div>
+    <button type="button" class="icon-btn" id="jobModalClose" aria-label="Close run detail"><svg class="ic" aria-hidden="true"><use href="#ic-close"/></svg></button>
+  </header>
+  <div class="modal-body" id="jobModalBody"></div>
+</div>
+
+<div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
+
+<script src="{{ url_for('static', filename='intel.js', v='20261215a') }}"></script>
+{% block js %}{% endblock %}
+</body>
+</html>

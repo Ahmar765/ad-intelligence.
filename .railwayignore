@@ -1,0 +1,14 @@
+.venv/
+.tools/
+.cache/
+.git/
+__pycache__/
+**/__pycache__/
+.env
+.env.*
+data/
+results/
+work/
+run_artifact/
+*.zip
+*.log

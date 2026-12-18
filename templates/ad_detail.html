@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, badge, tone_for, empty %}
+{% block title %}{{ ad.ad_archive_id }} · Ad Library{% endblock %}
+{% block page_id %}detail{% endblock %}
+{% block body %}
+<div class="detail-back">
+  <a class="text-link" href="/ad-vault">{{ icon('chevron', 'flip') }}<span>Back to Ad Library</span></a>
+</div>
+
+<div class="page-head">
+  <div>
+    <div class="detail-title-row">
+      <span class="avatar" aria-hidden="true">{{ (ad.page_name or 'A')[:1]|upper }}</span>
+      <div>
+        <h1>{{ ad.page_name or 'Unknown advertiser' }}</h1>
+        <p class="page-sub">
+          <span class="mono">{{ ad.ad_archive_id }}</span>
+          <span class="dot-sep" aria-hidden="true">·</span>{{ ad.country or 'Country unknown' }}
+          <span class="dot-sep" aria-hidden="true">·</span>{{ ad.display_format|title }}
+          <span class="dot-sep" aria-hidden="true">·</span>
+          {{ badge(ad.verification_label, ad.verification_tone) }}
+        </p>
+      </div>
+    </div>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-ghost btn-small" href="{{ ad.meta_ad_library_url }}" target="_blank" rel="noopener noreferrer">
+      {{ icon('external') }}<span>Open on Meta</span>
+    </a>
+    <button type="button" class="btn btn-secondary btn-small" data-copy="{{ ad.meta_ad_library_url }}" data-copy-label="Meta link">{{ icon('copy') }}<span>Copy link</span></button>
+    <button type="button" class="btn btn-primary btn-small" data-verify="{{ ad.ad_archive_id }}" data-verify-scope="single">
+      {{ icon('shield') }}<span>Verify now</span>
+    </button>
+  </div>
+</div>
+
+<div class="detail-layout">
+  <div class="detail-main">
+    <section class="card media-card">
+      <div class="media-frame" data-format="{{ ad.display_format }}">
+        {% if ad.media_url and '://video' not in ad.media_url %}
+          <img src="{{ ad.media_url }}" alt="Creative for {{ ad.page_name|e }}" referrerpolicy="no-referrer" loading="lazy" id="detailMedia">
+          {% if ad.media_type == 'VIDEO' or ad.display_format == 'VIDEO' %}
+          <span class="media-play" aria-hidden="true">{{ icon('play') }}</span>
+          {% endif %}
+          <div class="media-fallback" id="mediaFallback" hidden>
+            <span class="media-fallback-icon">{{ icon('image') }}</span>
+            <p>The creative is not served any more. It was captured from Meta when this ad was collected.</p>
+          </div>
+        {% else %}
+          <div class="media-fallback is-shown">
+            <span class="media-fallback-icon">{{ icon('image') }}</span>
+            <p>Meta's payload for this ad did not include a creative preview.</p>
+          </div>
+        {% endif %}
+      </div>
+      <div class="media-meta">
+        <span>{{ badge(ad.display_format|title, 'neutral') }}</span>
+        {% for platform in ad.publisher_platforms %}<span class="tag">{{ platform }}</span>{% endfor %}
+        <span class="muted-sm">Creative captured from the Meta Ad Library payload.</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <header class="card-head"><div><h2>Ad content</h2><p>Exactly as returned by Meta.</p></div></header>
+      <dl class="content-list">
+        {% if ad.ad_title %}
+        <div><dt>Headline</dt><dd>{{ ad.ad_title }}</dd></div>
+        {% endif %}
+        <div><dt>Primary text</dt><dd class="pre-wrap">{{ ad.ad_body or 'No primary text was present in the payload.' }}</dd></div>
+        <div><dt>Call to action</dt><dd>{{ ad.cta_text or '—' }}</dd></div>
+        <div>
+          <dt>Destination</dt>
+          <dd>
+            {% if ad.landing_url %}
+              <a class="link-break" href="{{ ad.landing_url }}" target="_blank" rel="noopener noreferrer nofollow">{{ ad.landing_url }}</a>
+              <button type="button" class="text-button" data-copy="{{ ad.landing_url }}" data-copy-label="Landing URL">Copy</button>
+            {% else %}—{% endif %}
+          </dd>
+        </div>
+        <div><dt>Landing domain</dt><dd>{{ ad.domain or '—' }}{% if ad.shopify_detected %} <span class="tag tag-ok">Shopify storefront confirmed</span>{% endif %}</dd></div>
+      </dl>
+    </section>
+
+    <section class="card">
+      <header class="card-head">
+        <div><h2>Verification evidence</h2><p>Each check is stored with its outcome. A failed request never deletes an ad.</p></div>
+        <span class="badge badge-neutral">{{ ad.observation_count }} observation{% if ad.observation_count != 1 %}s{% endif %}</span>
+      </header>
+      {% if ad.verification_history %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Checked</th><th>Outcome</th><th>Method</th><th>Response</th><th>Detail</th></tr></thead>
+          <tbody>
+          {% for row in ad.verification_history %}
+            <tr>
+              <td class="mono muted-sm">{{ row.checked_at|replace('T',' ') }}</td>
+              <td>{{ badge(row.label, row.tone) }}</td>
+              <td class="muted-sm">{{ row.method|replace('_',' ') }}</td>
+              <td class="mono">{{ row.response_status or '—' }}</td>
+              <td class="muted-sm clamp-2">{{ row.error or row.request_outcome|replace('_',' ') }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        {{ empty('No verification evidence yet', 'Run Verify now to read this ad on Meta again.', '', '') }}
+      {% endif %}
+    </section>
+  </div>
+
+  <aside class="detail-side">
+    <section class="card">
+      <header class="card-head"><div><h2>Identity</h2></div></header>
+      <dl class="meta-list">
+        <div><dt>Meta Ad ID</dt><dd class="mono">{{ ad.ad_archive_id }} <button type="button" class="text-button" data-copy="{{ ad.ad_archive_id }}" data-copy-label="Ad ID">Copy</button></dd></div>
+        <div><dt>Page ID</dt><dd class="mono">{{ ad.page_id or '—' }}</dd></div>
+        <div><dt>Advertiser</dt><dd>{{ ad.page_name or '—' }}</dd></div>
+        <div><dt>Country</dt><dd>{{ ad.country or '—' }}</dd></div>
+        <div><dt>Ad status</dt><dd>{{ badge(ad.status|capitalize, {'active':'ok','inactive':'neutral','unknown':'warn'}.get(ad.status,'neutral')) }}</dd></div>
+        <div><dt>Source</dt><dd>{{ ad.source or 'Meta Ad Library' }}</dd></div>
+      </dl>
+    </section>
+
+    <section class="card">
+      <header class="card-head"><div><h2>Verification</h2></div></header>
+      <div class="verify-summary">
+        {{ badge(ad.verification_label, ad.verification_tone, 'badge-lg') }}
+        <dl class="meta-list">
+          <div><dt>Last verified</dt><dd class="mono">{{ ad.verified_at|replace('T',' ') or 'Never' }}</dd></div>
+          <div><dt>Method</dt><dd>{{ (ad.latest_verification.method|replace('_',' ')|title) if ad.latest_verification else '—' }}</dd></div>
+          <div><dt>Source outcome</dt><dd>{{ (ad.latest_verification.request_outcome|replace('_',' ')|title) if ad.latest_verification else '—' }}</dd></div>
+          <div><dt>Response</dt><dd class="mono">{{ ad.latest_verification.response_status if ad.latest_verification else '—' }}</dd></div>
+        </dl>
+        {% if ad.differences %}
+        <div class="diff-block">
+          <h3>Stored vs latest observation</h3>
+          <ul class="diff-list">
+            {% for field, item in ad.differences.items() %}
+            <li>
+              <span>{{ field|replace('_',' ')|title }}</span>
+              <span class="mono">{{ item.stored }}</span>
+              {{ icon('chevron') }}
+              <span class="mono {{ 'is-changed' if item.changed else '' }}">{{ item.observed }}</span>
+            </li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endif %}
+        {% if ad.latest_verification.error %}
+        <p class="notice notice-warn">{{ ad.latest_verification.error }}</p>
+        {% endif %}
+        <button type="button" class="btn btn-secondary btn-small btn-block" data-verify="{{ ad.ad_archive_id }}" data-verify-scope="single">{{ icon('shield') }}<span>Re-verify on Meta</span></button>
+      </div>
+    </section>
+
+    <section class="card">
+      <header class="card-head"><div><h2>Dates</h2></div></header>
+      <dl class="meta-list">
+        <div><dt>First seen</dt><dd>{{ ad.start_date or '—' }}</dd></div>
+        <div><dt>Last seen</dt><dd>{{ ad.last_seen_date or '—' }}</dd></div>
+        <div><dt>Last collected</dt><dd class="mono">{{ ad.ingested_at|replace('T',' ') or '—' }}</dd></div>
+        <div><dt>Days active</dt><dd>{{ ad.days_active }}</dd></div>
+        <div><dt>Last updated</dt><dd class="mono">{{ ad.updated_at|replace('T',' ') or '—' }}</dd></div>
+      </dl>
+    </section>
+
+    {% if ad.sibling_ads %}
+    <section class="card">
+      <header class="card-head"><div><h2>Same advertiser</h2><p>Other stored ads from this page.</p></div></header>
+      <ul class="sibling-list">
+        {% for item in ad.sibling_ads %}
+        <li><a href="/ad-vault/{{ item.ad_archive_id }}"><span class="mono">{{ item.ad_archive_id }}</span><small class="clamp-1">{{ item.ad_title or 'Untitled creative' }}</small></a></li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}
+{% block js %}<script>window.IntelPage.initDetail && window.IntelPage.initDetail();</script>{% endblock %}

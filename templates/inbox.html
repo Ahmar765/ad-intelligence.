@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, badge, empty %}
+{% block title %}Discovery Inbox · Ad Intelligence{% endblock %}
+{% block page_id %}inbox{% endblock %}
+{% block body %}
+<div class="page-head">
+  <div>
+    <h1>Discovery Inbox</h1>
+    <p class="page-sub">Every candidate collected by Stage 1, including records that are not Meta verified. Nothing here is deleted when a match fails.</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-ghost btn-small" href="/api/v1/intel/export/candidates?format=csv&{{ request.query_string.decode('utf-8') }}">{{ icon('download') }}<span>Candidates CSV</span></a>
+    <a class="btn btn-primary btn-small" href="/discover">{{ icon('plus') }}<span>New discovery</span></a>
+  </div>
+</div>
+
+<section class="kpi-grid kpi-grid-4" aria-label="Inbox summary">
+  <article class="kpi-card"><span class="kpi-label">Candidates</span><b class="kpi-value">{{ total }}</b><span class="kpi-sub">Current filters</span></article>
+  <article class="kpi-card is-ok"><span class="kpi-label">Meta verified</span><b class="kpi-value">{{ queue_counts.verified }}</b><span class="kpi-sub">In the verified library</span></article>
+  <article class="kpi-card is-warn"><span class="kpi-label">Pending</span><b class="kpi-value">{{ queue_counts.pending }}</b><span class="kpi-sub">Awaiting a Meta lookup</span></article>
+  <article class="kpi-card is-bad"><span class="kpi-label">Unmatched / failed</span><b class="kpi-value">{{ queue_counts.unmatched + queue_counts.failed }}</b><span class="kpi-sub">Preserved for review</span></article>
+</section>
+
+<form class="toolbar-card" method="get" action="/inbox" role="search">
+  <div class="search-wrap">
+    {{ icon('search', 'search-glyph') }}
+    <label class="sr-only" for="inboxSearch">Search candidates</label>
+    <input class="input input-search" id="inboxSearch" type="search" name="q" value="{{ filters.q }}" placeholder="Advertiser, copy, source ID or landing URL…">
+  </div>
+  <label class="sr-only" for="inboxSource">Source</label>
+  <select class="select" id="inboxSource" name="source">
+    <option value="all">All sources</option>
+    {% for row in facets.sources %}<option value="{{ row.source }}" {{ 'selected' if filters.source == row.source else '' }}>{{ row.source }} ({{ row.count }})</option>{% endfor %}
+  </select>
+  <label class="sr-only" for="inboxStatus">Verification status</label>
+  <select class="select" id="inboxStatus" name="status">
+    {% for value, label in [('all','All statuses'),('PENDING','Pending'),('META_VERIFIED','Meta verified'),('MATCH_CANDIDATE','Match candidate'),('REVIEW_REQUIRED','Review required'),('UNMATCHED','Unmatched'),('FAILED','Failed / unavailable')] %}
+    <option value="{{ value }}" {{ 'selected' if filters.status|upper == value|upper else '' }}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <label class="sr-only" for="inboxCountry">Country</label>
+  <select class="select" id="inboxCountry" name="country">
+    <option value="">All countries</option>
+    {% for row in facets.countries %}<option value="{{ row.value }}" {{ 'selected' if filters.country|upper == row.value else '' }}>{{ row.value }} ({{ row.count }})</option>{% endfor %}
+  </select>
+  <button class="btn btn-secondary btn-small" type="submit">{{ icon('filter') }}<span>Apply</span></button>
+</form>
+
+<section class="panel" aria-live="polite">
+  {% if candidates %}
+  <div class="table-wrap">
+    <table class="data-table inbox-table">
+      <thead>
+        <tr><th class="col-media">Creative</th><th>Advertiser</th><th>Source</th><th>Source ID</th><th>Country</th><th>Collected</th><th>Verification</th><th>Actions</th></tr>
+      </thead>
+      <tbody>
+      {% for candidate in candidates %}
+        <tr>
+          <td>
+            <a class="ad-table-thumb" href="/discovery/{{ candidate.id }}">
+              {% if candidate.media_url and '://video' not in candidate.media_url %}<img src="{{ candidate.media_url }}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.innerHTML='<svg class=&quot;ic&quot;><use href=&quot;#ic-image&quot;/></svg>'">{% else %}{{ icon('image') }}{% endif %}
+            </a>
+          </td>
+          <td><a class="row-link" href="/discovery/{{ candidate.id }}">{{ candidate.advertiser or 'Unknown advertiser' }}</a><div class="ad-page-meta">{{ candidate.headline or candidate.brand or '—' }}</div></td>
+          <td><span class="badge badge-neutral">{{ candidate.source }}</span></td>
+          <td class="mono">{{ candidate.source_ad_id }}</td>
+          <td>{{ candidate.country or '—' }}</td>
+          <td class="muted-sm">{{ candidate.collected_at|replace('T',' ') }}</td>
+          <td>{{ badge(candidate.status_label, candidate.status_tone) }}{% if candidate.confidence %} <span class="mono muted-sm">{{ '%.2f'|format(candidate.confidence) }}</span>{% endif %}</td>
+          <td>
+            <div class="row-actions">
+              <a class="btn btn-small btn-secondary" href="/discovery/{{ candidate.id }}">Open</a>
+              {% if candidate.source_url %}<a class="icon-btn" href="{{ candidate.source_url }}" target="_blank" rel="noopener noreferrer" title="Open original source" aria-label="Open original source">{{ icon('external') }}</a>{% endif %}
+              {% if candidate.verification_status != 'META_VERIFIED' %}<button class="btn btn-small btn-ghost" type="button" data-verify-candidate="{{ candidate.id }}">{{ icon('shield') }}<span>Verify</span></button>{% endif %}
+            </div>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <nav class="pagination" aria-label="Inbox pagination">
+    <a class="btn btn-ghost btn-small {{ 'is-disabled' if filters.offset <= 0 else '' }}" href="{{ url_for('inbox_page', q=filters.q, source=filters.source, status=filters.status, country=filters.country, window=filters.window, limit=filters.limit, offset=[filters.offset - filters.limit, 0]|max) }}">Previous</a>
+    <span class="page-label">Page {{ (filters.offset // filters.limit) + 1 }} of {{ ((total - 1) // filters.limit + 1) if total else 1 }}</span>
+    <a class="btn btn-ghost btn-small {{ 'is-disabled' if filters.offset + filters.limit >= total else '' }}" href="{{ url_for('inbox_page', q=filters.q, source=filters.source, status=filters.status, country=filters.country, window=filters.window, limit=filters.limit, offset=filters.offset + filters.limit) }}">Next</a>
+  </nav>
+  {% else %}
+  {{ empty('No candidates match these filters', 'Adjust the filters, or run a discovery against an available source.', '/discover', 'Discover ads') }}
+  {% endif %}
+</section>
+{% endblock %}

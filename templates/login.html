@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Login · Ad Intelligence Platform{% endblock %}
+{% block page_heading %}Sign in{% endblock %}
+{% block body %}
+<section class="card" style="max-width:460px;margin:40px auto">
+  <div class="section-head"><div><p class="section-kicker">SYSTEM ACCESS</p><h2>Sign in</h2><p>Operator access for this Meta Ad Intelligence instance.</p></div></div>
+  <form id="loginForm" class="drawer-body" autocomplete="on">
+    <div class="form-field"><label for="email">Email</label><input class="input" id="email" name="email" type="email" required></div>
+    <div class="form-field"><label for="password">Password</label><input class="input" id="password" name="password" type="password" required></div>
+    <div class="form-error" id="loginError" role="alert"></div>
+    <div class="row-actions" style="margin-top:12px"><button class="btn btn-primary" type="submit">Sign in</button><a class="btn btn-ghost" href="/register">Create account</a></div>
+  </form>
+</section>
+<script>
+document.getElementById('loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const data = Object.fromEntries(new FormData(e.target));
+  const res = await fetch('/login', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)});
+  const json = await res.json();
+  if (!res.ok) { document.getElementById('loginError').textContent = json.error || 'Login failed'; return; }
+  window.location.href = '/';
+});
+</script>
+{% endblock %}

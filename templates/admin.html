@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, badge %}
+{% block title %}Admin · Ad Intelligence{% endblock %}
+{% block page_id %}admin{% endblock %}
+{% block body %}
+{# Hidden technical area. Entry point for sources, verification queue and advanced settings. #}
+<div class="page-head">
+  <div>
+    <h1>Administrator Area</h1>
+    <p class="page-sub">Technical controls are managed on the server and are not part of the client workspace. This page is not linked from the client menu.</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-ghost btn-small" href="/sources">Sources &amp; proxy</a>
+    <a class="btn btn-ghost btn-small" href="/verification">Verification history</a>
+    <a class="btn btn-ghost btn-small" href="/settings">Advanced settings</a>
+  </div>
+</div>
+
+<section class="kpi-grid kpi-grid-4" aria-label="Admin summary">
+  <article class="kpi-card"><span class="kpi-label">Auto verification</span><b class="kpi-value">{{ 'On' if auto_verify else 'Off' }}</b><span class="kpi-sub">Every {{ verify_interval }} min</span></article>
+  <article class="kpi-card"><span class="kpi-label">Proxy transport</span><b class="kpi-value">{{ 'Enabled' if proxy.enabled else 'Off' }}</b><span class="kpi-sub">{{ proxy.endpoints }} endpoint(s)</span></article>
+  <article class="kpi-card"><span class="kpi-label">Pending queue</span><b class="kpi-value">{{ queue.pending }}</b><span class="kpi-sub">{{ queue.review }} need review</span></article>
+  <article class="kpi-card"><span class="kpi-label">Verified library</span><b class="kpi-value">{{ queue.verified }}</b><span class="kpi-sub">{{ verify_counts.values()|sum }} evidence rows</span></article>
+</section>
+
+<div class="settings-layout">
+  <div class="settings-main">
+    <section class="card">
+      <header class="card-head"><div><h2>Operation</h2><p>Technical routes hidden from the client navigation.</p></div></header>
+      <div class="row-actions">
+        <a class="btn btn-secondary btn-small" href="/sources">Open Sources</a>
+        <a class="btn btn-secondary btn-small" href="/verification">Open Verification</a>
+        <a class="btn btn-secondary btn-small" href="/inbox">Discovery Inbox</a>
+        <a class="btn btn-secondary btn-small" href="/queue">Verification Queue</a>
+        <a class="btn btn-secondary btn-small" href="/history">Job History</a>
+        <a class="btn btn-secondary btn-small" href="/settings">Settings</a>
+      </div>
+    </section>
+
+    <section class="card">
+      <header class="card-head"><div><h2>Server-managed configuration</h2><p>All of this comes from the backend .env file. Credentials are never shown in the client interface.</p></div></header>
+      <dl class="meta-list is-grid">
+        <div><dt>Connection mode</dt><dd>{{ mode }}</dd></div>
+        <div><dt>Proxy host</dt><dd>{{ proxy.host or 'not configured' }}{% if proxy.port %}:{{ proxy.port }}{% endif %}</dd></div>
+        <div><dt>Proxy credentials</dt><dd>{{ 'set on server' if proxy.username_set else 'not set' }} · {{ 'password stored' if proxy.password_set else 'no password' }}</dd></div>
+        <div><dt>Auto verification</dt><dd>{{ 'Enabled' if auto_verify else 'Disabled' }}</dd></div>
+        <div><dt>Workflow backend</dt><dd>{{ backend }}</dd></div>
+        <div><dt>Database</dt><dd class="link-break">{{ database }}</dd></div>
+      </dl>
+    </section>
+
+    <section class="card">
+      <header class="card-head"><div><h2>Source connectors</h2><p>Availability comes from each connector itself. Gated sources are never simulated.</p></div></header>
+      <ul class="provider-list">
+        {% for provider in providers %}
+        <li>
+          <div><strong>{{ provider.name }}</strong><small>{{ provider.access_method }}</small></div>
+          {{ badge(provider.status_label, provider.tone) }}
+          <span class="mono muted-sm">{{ provider.discovered }} stored</span>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+  </div>
+</div>
+{% endblock %}

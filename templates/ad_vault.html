@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, badge %}
+{% block title %}Ad Vault · Ad Intelligence{% endblock %}
+{% block page_id %}library{% endblock %}
+{% block body %}
+<div class="page-head">
+  <div>
+    <h1>Ad Vault — Verified Ad Library</h1>
+    <p class="page-sub">Only advertisements confirmed on the Meta Ad Library. Direct Meta Verification is shown on every card. {{ initial.total }} matching advertisement{% if initial.total != 1 %}s{% endif %}.</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-ghost btn-small" href="/api/v1/intel/export/verified?format=csv" download>{{ icon('download') }}<span>Export CSV</span></a>
+    <a class="btn btn-primary btn-small" href="/research">{{ icon('plus') }}<span>New Discovery</span></a>
+  </div>
+</div>
+
+<section class="search-card" aria-label="Search and filters">
+  <div class="search-row">
+    <div class="search-wrap">
+      {{ icon('search', 'search-glyph') }}
+      <label class="sr-only" for="libSearch">Search ads</label>
+      <input id="libSearch" class="input input-search" type="search" autocomplete="off"
+             placeholder="Search product, brand, ad copy or store…">
+    </div>
+    <div class="toolbar-group">
+      <label class="sr-only" for="libCountry">Country</label>
+      <select id="libCountry" class="select">
+        <option value="">All Countries</option>
+        {% for row in initial.facets.countries %}
+        <option value="{{ row.value }}">{{ row.value }} ({{ row.count }})</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+
+  <div class="vault-filters">
+    <div class="pill-row" id="lifecyclePills" role="group" aria-label="Days running">
+      <button type="button" class="pill is-on" data-lifecycle="all">All Ads</button>
+      <button type="button" class="pill" data-lifecycle="new">New Tests · 1–4 d</button>
+      <button type="button" class="pill" data-lifecycle="winning">Winning · 5–12 d</button>
+      <button type="button" class="pill" data-lifecycle="scaling">Scaling · &gt;12 d</button>
+    </div>
+    <label class="vault-check"><input type="checkbox" id="libShopify"> Shopify Stores Only</label>
+  </div>
+</section>
+
+<div class="results-bar">
+  <p class="results-count" id="resultsCount">{{ initial.total }} advertisement{% if initial.total != 1 %}s{% endif %}</p>
+  <span class="results-state" id="resultsState">Meta Verified ads with stored proof</span>
+</div>
+
+<section id="resultsHost" class="results-host" aria-live="polite">
+  <div class="ad-grid" id="adGrid" style="grid-template-columns: repeat(5, minmax(0, 1fr));"></div>
+</section>
+
+<script type="application/json" id="vault-initial">{{ initial|tojson }}</script>
+{% endblock %}
+{% block js %}
+<script>
+(function () {
+  'use strict';
+  var $ = function (s) { return document.querySelector(s); };
+  var initial = {};
+  try { initial = JSON.parse($('#vault-initial').textContent || '{}'); } catch (e) { initial = {}; }
+  var state = { q: '', country: '', lifecycle: 'all', shopify: false, limit: 48 };
+  var grid = $('#adGrid');
+  if (!grid) return;
+
+  function esc(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function num(v) { return Number(v || 0).toLocaleString(); }
+  function external(href, label) {
+    if (!href) return '';
+    return '<a class="btn btn-small btn-secondary" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + esc(label) + ' ↗</a>';
+  }
+  function card(ad) {
+    var metaUrl = ad.meta_ad_library_url || ('https://www.facebook.com/ads/library/?id=' + encodeURIComponent(ad.ad_archive_id || ''));
+    var storeUrl = ad.landing_url || '';
+    var days = ad.days_active == null ? '—' : num(ad.days_active) + ' d';
+    var canPreview = ad.media_url && !/\/\/video/i.test(ad.media_url);
+    var media = canPreview
+      ? '<img src="' + esc(ad.media_url) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display=\'none\'">'
+      : '<span class="media-ph"><svg class="ic" aria-hidden="true"><use href="#ic-image"/></svg>' + esc(ad.display_format === 'VIDEO' || ad.display_format === 'CAROUSEL' ? ad.display_format + ' creative' : 'No creative preview') + '</span>';
+    var copy = ad.ad_body || ad.ad_title || 'Creative captured from the Meta Ad Library.';
+    var badges = '<span class="badge badge-ok">Meta Verified</span>' +
+      (ad.shopify_detected ? '<span class="badge badge-ok">Shopify</span>' : '');
+    return '<article class="ad-card" data-ad="' + esc(ad.ad_archive_id) + '">' +
+      '<a class="ad-media" href="' + esc(metaUrl) + '" target="_blank" rel="noopener noreferrer">' + media +
+        '<span class="ad-format">' + esc(ad.display_format === 'VIDEO' ? 'VIDEO' : (ad.display_format || 'AD')) + '</span>' +
+        '<span class="ad-country">' + esc(ad.country || '—') + '</span>' +
+        '<span class="ad-verify-badge badge badge-ok">Meta Verified</span>' +
+      '</a>' +
+      '<div class="ad-body">' +
+        '<div class="ad-top"><span class="days-pill">' + esc(days) + '</span>' +
+          '<span class="tag">' + esc(ad.country || '—') + '</span>' +
+          '<span class="ad-page-wrap"><span class="ad-page">' + esc(ad.page_name || ad.origin_advertiser || 'Unknown advertiser') + '</span>' +
+          '<span class="ad-page-meta">' + esc(ad.domain || ad.shopify_domain || '') + '</span></span></div>' +
+        '<details class="ad-copy-details"><summary>read full</summary><p class="ad-copy">' + esc(copy) + '</p></details>' +
+        (ad.ad_title ? '<p class="ad-headline">' + esc(ad.ad_title) + '</p>' : '') +
+        '<div class="ad-tags">' + badges + (ad.cta_text ? '<span class="tag">' + esc(ad.cta_text) + '</span>' : '') + '</div>' +
+        '<div class="ad-dates"><span>Started ' + esc(ad.start_date || '—') + '</span><span>Seen ' + esc(ad.last_seen_date || '—') + '</span></div>' +
+      '</div>' +
+      '<div class="ad-actions">' +
+        '<a class="btn btn-small btn-primary" href="' + esc(metaUrl) + '" target="_blank" rel="noopener noreferrer">View Live on Meta ↗</a>' +
+        (storeUrl ? external(storeUrl, 'Visit Store') : '') +
+      '</div></article>';
+  }
+
+  function query() {
+    var parts = ['limit=' + state.limit];
+    if (state.q) parts.push('q=' + encodeURIComponent(state.q));
+    if (state.country) parts.push('country=' + encodeURIComponent(state.country));
+    if (state.lifecycle !== 'all') parts.push('lifecycle=' + encodeURIComponent(state.lifecycle));
+    if (state.shopify) parts.push('shopify=1');
+    return parts.join('&');
+  }
+
+  function render(data) {
+    var ads = data.ads || [];
+    var total = Number(data.total || 0);
+    grid.innerHTML = ads.length ? ads.map(card).join('') :
+      '<div class="empty-state" style="grid-column:1/-1"><strong>No advertisements match these filters</strong>' +
+      '<p>Try a different keyword, country or days-running filter.</p>' +
+      '<a class="btn btn-secondary btn-small" href="/research">Start New Research</a></div>';
+    $('#resultsCount').textContent = num(total) + ' advertisement' + (total === 1 ? '' : 's');
+    $('#resultsState').textContent = total ? ('Showing ' + ads.length + ' of ' + num(total)) : 'No results';
+  }
+
+  var timer = null;
+  function load() {
+    $('#resultsState').textContent = 'Searching Meta verified ads…';
+    fetch('/api/v1/intel/verified?' + query(), { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (data) { if (data && data.ok) render(data); })
+      .catch(function () { $('#resultsState').textContent = 'Could not load ads. Please try again.'; });
+  }
+  function reloadSoon() { clearTimeout(timer); timer = setTimeout(load, 240); }
+
+  $('#libSearch').addEventListener('input', function (e) { state.q = e.target.value.trim(); reloadSoon(); });
+  $('#libCountry').addEventListener('change', function (e) { state.country = e.target.value; load(); });
+  $('#libShopify').addEventListener('change', function (e) { state.shopify = e.target.checked; load(); });
+  document.querySelectorAll('#lifecyclePills .pill').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('#lifecyclePills .pill').forEach(function (b) { b.classList.toggle('is-on', b === btn); });
+      state.lifecycle = btn.getAttribute('data-lifecycle');
+      load();
+    });
+  });
+
+  render(initial);
+})();
+</script>
+{% endblock %}

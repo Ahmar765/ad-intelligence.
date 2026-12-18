@@ -1,0 +1,281 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, badge %}
+{% block title %}New Research · Ad Intelligence{% endblock %}
+{% block page_id %}discover{% endblock %}
+{% block body %}
+<div class="page-head">
+  <div>
+    <h1>New Research</h1>
+    <p class="page-sub">Find winning ads in three simple steps. We discover ads, verify each one on Meta, and build your report automatically.</p>
+  </div>
+</div>
+
+<section class="panel wizard-panel" aria-label="New research wizard">
+  <div class="wizard-steps">
+    <div class="wizard-step is-on" data-step="1"><span class="stage-num">1</span><div><strong>Choose your market</strong><small>Product or niche and countries</small></div></div>
+    <div class="stage-arrow" aria-hidden="true">→</div>
+    <div class="wizard-step" data-step="2"><span class="stage-num">2</span><div><strong>Choose your scan size</strong><small>How many ads to check</small></div></div>
+    <div class="stage-arrow" aria-hidden="true">→</div>
+    <div class="wizard-step" data-step="3"><span class="stage-num">3</span><div><strong>Find &amp; verify winning ads</strong><small>Get your report</small></div></div>
+  </div>
+
+  <form id="wizardForm" class="discover-form" autocomplete="off">
+    <div class="wizard-block">
+      <p class="section-kicker">Step 1 · Your market</p>
+      <div class="field">
+        <label for="wizardKeyword">Product / Niche Keyword</label>
+        <input class="input" id="wizardKeyword" name="query" maxlength="160" placeholder="e.g. linen dress, hoodies" required>
+        <p class="help">Type the product or niche you want to research.</p>
+      </div>
+      <div class="field">
+        <label>Target Countries</label>
+        <div class="pill-row" id="wizardCountryPills">
+          {% for code, name in [('US','United States'),('FR','France'),('GB','United Kingdom'),('DE','Germany'),('ES','Spain'),('IT','Italy'),('NL','Netherlands'),('CA','Canada'),('AU','Australia')] %}
+          <button type="button" class="pill {{ 'is-on' if code in ('US','FR') else '' }}" data-country="{{ code }}" title="{{ name }}">{{ code }} · {{ name }}</button>
+          {% endfor %}
+        </div>
+        <input type="hidden" id="wizardCountries" name="countries" value="US,FR">
+        <p class="help">Tap one or more countries. Each selected country is searched.</p>
+      </div>
+    </div>
+
+    <div class="wizard-block">
+      <p class="section-kicker">Step 2 · Size and dates</p>
+      <div class="field">
+        <label>Batch Size</label>
+        <div class="batch-grid" id="wizardBatch">
+          <label class="batch-option">
+            <input type="radio" name="batch" value="quick" checked>
+            <span><strong>Quick Scan: 100 ads</strong><small>Fast first look at the niche</small></span>
+          </label>
+          <label class="batch-option">
+            <input type="radio" name="batch" value="standard">
+            <span><strong>Standard Bulk: 500 ads</strong><small>Good coverage for most niches</small></span>
+          </label>
+          <label class="batch-option">
+            <input type="radio" name="batch" value="deep">
+            <span><strong>Deep Market Scan: 2,000+ ads</strong><small>Full market picture</small></span>
+          </label>
+        </div>
+      </div>
+      <div class="field is-narrow">
+        <label for="wizardDate">Date Range</label>
+        <select class="input" id="wizardDate" name="date_range">
+          <option value="7" selected>Last 7 Days</option>
+          <option value="14">Last 14 Days</option>
+          <option value="30">Last 30 Days</option>
+          <option value="90">Last 90 Days</option>
+          <option value="all">All time</option>
+        </select>
+        <p class="help">Ads published in this period are included.</p>
+      </div>
+    </div>
+
+    <div class="wizard-block wizard-launch">
+      <p class="section-kicker">Step 3 · Start</p>
+      <div class="form-error" id="wizardError" role="alert" hidden></div>
+      <div class="form-actions">
+        <button class="btn btn-primary btn-large" type="submit" id="wizardSubmit">
+          {{ icon('search') }}<span>Find &amp; Verify Winning Ads</span>
+        </button>
+        <p class="muted-sm">You can leave this page while the search runs. Your report is saved automatically.</p>
+      </div>
+    </div>
+  </form>
+
+  <section class="research-progress" id="researchProgress" hidden aria-live="polite">
+    <div class="progress-stages" id="progressStages">
+      <span class="progress-stage" data-stage="discover">Discovering Ads</span>
+      <span class="stage-arrow" aria-hidden="true">→</span>
+      <span class="progress-stage" data-stage="verify">Verifying on Meta</span>
+      <span class="stage-arrow" aria-hidden="true">→</span>
+      <span class="progress-stage" data-stage="report">Generating Report</span>
+    </div>
+    <div class="job-line">
+      <span id="progressStatus">Starting your research…</span>
+      <span class="mono" id="progressPercent">0%</span>
+    </div>
+    <div class="progress-rail"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="row-actions" style="margin-top:16px">
+      <a class="btn btn-primary" id="openReportLink" href="#" hidden>Open Competitor Report ↗</a>
+      <button class="btn btn-ghost btn-small" type="button" id="wizardAgain" hidden>Start another research</button>
+    </div>
+  </section>
+</section>
+{% endblock %}
+{% block js %}
+<script>
+(function () {
+  'use strict';
+  var $ = function (s) { return document.querySelector(s); };
+  var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
+  var countries = ['US', 'FR'];
+  var form = $('#wizardForm');
+  if (!form) return;
+
+  function renderCountries() {
+    $('#wizardCountries').value = countries.join(',');
+    $$('#wizardCountryPills .pill').forEach(function (p) {
+      p.classList.toggle('is-on', countries.indexOf(p.getAttribute('data-country')) >= 0);
+    });
+  }
+  $$('#wizardCountryPills .pill').forEach(function (pill) {
+    pill.addEventListener('click', function () {
+      var code = pill.getAttribute('data-country');
+      var at = countries.indexOf(code);
+      if (at >= 0) countries.splice(at, 1); else countries.push(code);
+      renderCountries();
+    });
+  });
+  renderCountries();
+
+  var timers = [];
+  function stopTimers() { timers.forEach(clearInterval); timers = []; }
+  function setStage(stage) {
+    $$('#progressStages .progress-stage').forEach(function (el) {
+      var order = ['discover', 'verify', 'report'];
+      el.classList.toggle('is-on', el.getAttribute('data-stage') === stage);
+      el.classList.toggle('is-done', order.indexOf(el.getAttribute('data-stage')) < order.indexOf(stage));
+    });
+  }
+  function setProgress(percent, text) {
+    var value = Math.max(0, Math.min(100, Math.round(percent)));
+    $('#progressFill').style.width = value + '%';
+    $('#progressPercent').textContent = value + '%';
+    if (text) $('#progressStatus').textContent = text;
+  }
+
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+    var errorBox = $('#wizardError');
+    errorBox.hidden = true;
+    var keyword = $('#wizardKeyword').value.trim();
+    if (!keyword) {
+      errorBox.textContent = 'Please enter a product or niche keyword.';
+      errorBox.hidden = false;
+      return;
+    }
+    if (!countries.length) {
+      errorBox.textContent = 'Please choose at least one country.';
+      errorBox.hidden = false;
+      return;
+    }
+    var batch = (form.querySelector('input[name="batch"]:checked') || {}).value || 'quick';
+    var limit = batch === 'deep' ? 2000 : (batch === 'standard' ? 500 : 100);
+    var range = $('#wizardDate').value;
+    var today = new Date();
+    function iso(d) { return d.toISOString().slice(0, 10); }
+    var payload = {
+      mode: 'scan',
+      query: keyword,
+      countries: countries.join(','),
+      limit: limit,
+      target_ads_per_country: limit,
+      max_calls: limit,
+      date_to: iso(today),
+      sources: ['meta']
+    };
+    if (range !== 'all') {
+      var from = new Date(today.getTime() - (Number(range) - 1) * 86400000);
+      payload.date_from = iso(from);
+    }
+
+    var button = $('#wizardSubmit');
+    button.disabled = true;
+    stopTimers();
+    var panel = $('#researchProgress');
+    panel.hidden = false;
+    $('#openReportLink').hidden = true;
+    $('#wizardAgain').hidden = true;
+    $$('#progressStages .progress-stage').forEach(function (el) { el.classList.remove('is-on', 'is-done'); });
+    setStage('discover');
+    setProgress(6, 'Discovering Ads… finding candidates in ' + countries.join(', ') + '.');
+    panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+    var csrf = document.cookie.match(/(?:^|; )csrf_token=([^;]+)/);
+    fetch('/api/research/start', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf ? decodeURIComponent(csrf[1]) : '' },
+      body: JSON.stringify(payload)
+    }).then(function (response) {
+      return response.json().then(function (data) { return { ok: response.ok, data: data }; });
+    }).then(function (result) {
+      if (!result.ok || !result.data.ok) throw new Error(result.data.error || 'Could not start the research.');
+      var jobId = result.data.job_id;
+      poll(jobId);
+    }).catch(function (error) {
+      errorBox.textContent = error.message;
+      errorBox.hidden = false;
+      panel.hidden = true;
+      button.disabled = false;
+    });
+  });
+
+  function poll(jobId) {
+    function tick() {
+      fetch('/api/research/jobs/' + encodeURIComponent(jobId), { cache: 'no-store' })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          if (!data.ok) return;
+          var job = data.job || {};
+          var stage2 = job.stage2 || {};
+          var exec = job.execution_id || data.execution_id || '';
+          var status = String(job.status || '');
+          var s2status = String(stage2.status || 'not_started');
+
+          if (s2status === 'running' || s2status === 'queued' || (stage2.total || 0) > 0) {
+            var st2 = Number(stage2.total || 0);
+            var dn2 = Number(stage2.done || 0);
+            if (s2status === 'completed') {
+              setStage('report');
+              setProgress(100, 'Generating Report… your competitor report is ready.');
+            } else {
+              setStage('verify');
+              var pct = 58 + (st2 ? Math.min(1, dn2 / st2) * 34 : 0);
+              setProgress(pct, 'Verifying on Meta… ' + dn2 + ' of ' + st2 + ' ads checked.');
+            }
+          } else if (status === 'running' || status === 'queued') {
+            setStage('discover');
+            var total = Number(job.progress_total || 0);
+            var done = Number(job.progress_done || 0);
+            var pct1 = 10 + (total ? Math.min(1, done / total) * 42 : 8);
+            setProgress(pct1, 'Discovering Ads… collecting ads for “' + (job.params && job.params.query ? job.params.query : '') + '”.');
+          } else if (status === 'completed' || status === 'failed') {
+            if (status === 'failed' && !exec) {
+              stopTimers();
+              setProgress(100, 'This search did not find any ads. Please try a different keyword.');
+              $('#wizardAgain').hidden = false;
+              $('#wizardSubmit').disabled = false;
+              return;
+            }
+            setStage('report');
+            setProgress(100, 'Your report is ready.');
+          }
+
+          if (exec && (status === 'completed' || status === 'failed' || s2status === 'completed')) {
+            var link = $('#openReportLink');
+            link.href = '/reports/' + encodeURIComponent(exec);
+            link.hidden = false;
+            $('#wizardAgain').hidden = false;
+            $('#wizardSubmit').disabled = false;
+          }
+          if (status === 'completed' || status === 'failed') {
+            if (s2status === 'completed' || s2status === 'failed' || s2status === 'not_started') stopTimers();
+          }
+        })
+        .catch(function () { /* keep polling */ });
+    }
+    tick();
+    timers.push(setInterval(tick, 1500));
+  }
+
+  $('#wizardAgain') && $('#wizardAgain').addEventListener('click', function () {
+    stopTimers();
+    $('#researchProgress').hidden = true;
+    $('#wizardSubmit').disabled = false;
+    $('#wizardKeyword').value = '';
+    $('#wizardKeyword').focus();
+  });
+})();
+</script>
+{% endblock %}

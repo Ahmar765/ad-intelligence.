@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, badge, empty %}
+{% block title %}Reports · Ad Intelligence{% endblock %}
+{% block page_id %}reports{% endblock %}
+{% block body %}
+<div class="page-head">
+  <div>
+    <h1>Competitor Intelligence Reports</h1>
+    <p class="page-sub">Every research run creates a saved report. Open it, download it for offline use, or print it as a PDF.</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-primary btn-small" href="/research">{{ icon('plus') }}<span>Start New Research</span></a>
+  </div>
+</div>
+
+<section class="panel">
+  <div class="panel-head">
+    <div><h2>All reports</h2><p class="muted-sm">Each report keeps the numbers from the moment it was created.</p></div>
+    <span class="badge badge-neutral">{{ total }} report(s)</span>
+  </div>
+  {% if executions %}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>Report</th><th>Status</th><th>Date</th><th>Countries</th><th>Actions</th></tr></thead>
+      <tbody>
+      {% for item in executions %}
+        <tr>
+          <td><strong>{{ item.label or item.query or 'Research report' }}</strong><div class="ad-page-meta">{{ item.id }}</div></td>
+          <td>{{ badge(item.status|replace('_',' ')|title, {'COMPLETE':'ok','INCOMPLETE':'warn','PARTIAL VERIFICATION':'warn','FAILED':'bad','CANCELLED':'neutral','RUNNING':'warn'}.get(item.status,'neutral')) }}</td>
+          <td class="muted-sm">{{ item.started|replace('T',' ') }}</td>
+          <td class="muted-sm">{{ item.countries|join(', ') or '—' }}</td>
+          <td>
+            <div class="row-actions">
+              <a class="btn btn-small btn-primary" href="/reports/{{ item.id }}">{{ icon('list') }}<span>View</span></a>
+              <a class="btn btn-small btn-secondary" href="/api/reports/{{ item.id }}/export?format=html" download>{{ icon('download') }}<span>Download Offline HTML</span></a>
+              <a class="btn btn-small btn-ghost" href="/api/reports/{{ item.id }}/export?format=csv" download>{{ icon('download') }}<span>Download CSV</span></a>
+              <a class="btn btn-small btn-ghost" href="/reports/{{ item.id }}?print=1" target="_blank" rel="noopener">Print PDF</a>
+            </div>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <nav class="pagination" aria-label="Reports pagination">
+    <a class="btn btn-ghost btn-small {{ 'is-disabled' if offset <= 0 else '' }}" href="{{ url_for('reports_page', limit=limit, offset=[offset - limit, 0]|max) }}">Previous</a>
+    <span class="page-label">Page {{ (offset // limit) + 1 }} of {{ ((total - 1) // limit + 1) if total else 1 }}</span>
+    <a class="btn btn-ghost btn-small {{ 'is-disabled' if offset + limit >= total else '' }}" href="{{ url_for('reports_page', limit=limit, offset=offset + limit) }}">Next</a>
+  </nav>
+  {% else %}
+  {{ empty('No reports yet', 'Start a new research. Your report will appear here when the run finishes.', '/research', 'Start New Research') }}
+  {% endif %}
+</section>
+{% endblock %}

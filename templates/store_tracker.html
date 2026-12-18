@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Store Tracker · Ad Intelligence{% endblock %}
+{% block page_heading %}Store Tracker{% endblock %}
+{% block body %}
+<section class="card">
+  <div class="section-head"><div><p class="section-kicker">MONITOR</p><h2>Tracked stores</h2></div></div>
+  <div class="row-actions"><input id="domainInput" placeholder="example.com" style="flex:1"><button class="btn btn-primary" id="trackBtn">Track</button></div>
+  <div class="table-wrap" style="margin-top:12px"><table class="data-table"><thead><tr><th>Domain</th><th>Status</th><th>Created</th></tr></thead><tbody id="rows"></tbody></table></div>
+</section>
+<script>
+async function load(){const r=await fetch('/api/v1/store-tracker');const j=await r.json();const tb=document.getElementById('rows');tb.innerHTML='';(j.stores||[]).forEach(s=>{const tr=document.createElement('tr');tr.innerHTML=`<td>${s.domain}</td><td>${s.status}</td><td>${s.created_at}</td>`;tb.appendChild(tr);});}
+document.getElementById('trackBtn').addEventListener('click', async ()=>{const domain=document.getElementById('domainInput').value;await fetch('/api/v1/store-tracker',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({domain})});load();});
+load();
+</script>
+{% endblock %}

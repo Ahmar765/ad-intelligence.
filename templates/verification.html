@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, badge, empty, tone_for %}
+{% block title %}Verification · Ad Intelligence{% endblock %}
+{% block page_id %}verification{% endblock %}
+{% block body %}
+<section class="card market-desk" aria-labelledby="marketDeskTitle">
+  <header class="card-head">
+    <div><h2 id="marketDeskTitle">Market Desk Verification Console</h2><p>Current evidence and verification coverage.</p></div>
+  </header>
+  <div class="market-grid">
+    <div class="market-metric"><span>Answered / Verified Pages</span><b>{{ facets.verification.get('DIRECT_META_VERIFIED', 0) }}</b></div>
+    <div class="market-metric"><span>Still Unanswered / Pending</span><b>{{ pending }}</b></div>
+    <div class="market-metric"><span>In Current Scope</span><b>{{ total }}</b></div>
+    <div class="market-metric"><span>Measured Speed</span><b>0.0 items/min</b></div>
+  </div>
+  {% set answered = facets.verification.get('DIRECT_META_VERIFIED', 0) %}
+  {% set scope = (answered + pending) if (answered + pending) > 0 else 1 %}
+  {% set verified_pct = (answered * 100 // scope) %}
+  {% set pending_pct = 100 - verified_pct %}
+  <div class="segmented-bar" aria-label="Verification coverage">
+    <div class="seg-fill is-ok" style="width: {{ verified_pct }}%">Verified {{ verified_pct }}%</div>
+    <div class="seg-fill is-warn" style="width: {{ pending_pct }}%">Pending {{ pending_pct }}%</div>
+  </div>
+  <div class="row-actions" style="margin-top:12px">
+    <button type="button" class="btn btn-primary" id="continueVerifying">Continue Verifying — {{ pending }} Unanswered</button>
+  </div>
+</section>
+
+<section class="card">
+  <header class="card-head"><div><h2>Quick Verification Launcher</h2><p>Verify saved pages — no extra scan</p></div></header>
+  <div class="field-grid">
+    <div class="field"><label>Countries</label><input class="input" id="qvCountries" value="US,FR" placeholder="US,FR"></div>
+    <div class="field"><label>Page IDs (optional)</label><input class="input" id="qvPages" placeholder="1063256730204760"></div>
+  </div>
+  <div class="row-actions" style="margin-top:12px">
+    <button type="button" class="btn btn-secondary" id="qvVerifySaved">Verify saved pages</button>
+    <button type="button" class="btn btn-ghost" id="qvReverifyStale">Re-verify stale records</button>
+  </div>
+</section>
+
+<div class="page-head">
+  <div>
+    <h1>Verification Center</h1>
+    <p class="page-sub">Check stored advertisements against Meta's Ad Library again. Confirmations, ended ads, missing results and unreadable sources are recorded separately.</p>
+  </div>
+  <div class="page-actions">
+    <span class="last-sync">{{ pending }} ad{% if pending != 1 %}s{% endif %} awaiting a check</span>
+    <button type="button" class="btn btn-secondary btn-small" id="verifyPending">Verify next batch</button>
+    <button type="button" class="btn btn-primary btn-small" id="verifyAllStale">{{ icon('shield') }}<span>Re-verify stale</span></button>
+  </div>
+</div>
+
+<section class="kpi-grid kpi-grid-4">
+  <article class="kpi-card is-ok"><span class="kpi-label">Confirmed on Meta</span><b class="kpi-value">{{ facets.verification.get('DIRECT_META_VERIFIED', 0) }}</b><span class="kpi-sub">Explicit source confirmation</span></article>
+  <article class="kpi-card"><span class="kpi-label">Ended on Meta</span><b class="kpi-value">{{ facets.verification.get('ENDED', 0) }}</b><span class="kpi-sub">Meta reports the ad stopped</span></article>
+  <article class="kpi-card is-warn"><span class="kpi-label">Source unavailable</span><b class="kpi-value">{{ facets.verification.get('SOURCE_UNAVAILABLE', 0) }}</b><span class="kpi-sub">Request blocked or unreadable</span></article>
+  <article class="kpi-card is-bad"><span class="kpi-label">Not found in source</span><b class="kpi-value">{{ facets.verification.get('NOT_FOUND_IN_SOURCE', 0) }}</b><span class="kpi-sub">No matching ad at check time</span></article>
+</section>
+
+<section class="card">
+  <div class="tabs" role="tablist" aria-label="Verification state">
+    {% for key, label in [('all','All ads'),('verified','Verified'),('pending','Pending'),('failed','Failed'),('needs_reverify','Needs re-verification')] %}
+    <a class="tab {{ 'is-on' if tab == key else '' }}" role="tab" aria-selected="{{ 'true' if tab == key else 'false' }}" href="/verification?tab={{ key }}">{{ label }}</a>
+    {% endfor %}
+  </div>
+
+  <div class="bulk-bar" id="bulkBar" hidden>
+    <span id="bulkCount">0 selected</span>
+    <div class="row-actions">
+      <button type="button" class="btn btn-small btn-secondary" id="bulkExport">{{ icon('download') }}<span>Export selected</span></button>
+      <button type="button" class="btn btn-small btn-primary" id="bulkVerify">{{ icon('shield') }}<span>Verify selected</span></button>
+      <button type="button" class="text-button" id="bulkClear">Clear</button>
+    </div>
+  </div>
+
+  {% if ads %}
+  <div class="table-wrap">
+    <table class="data-table" id="verificationTable">
+      <thead>
+        <tr>
+          <th class="col-check"><input type="checkbox" id="selectAll" aria-label="Select all advertisements"></th>
+          <th>Ad ID</th>
+          <th>Advertiser</th>
+          <th>Country</th>
+          <th>Last verified</th>
+          <th>Outcome</th>
+          <th>Source</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for ad in ads %}
+        <tr>
+          <td class="col-check"><input type="checkbox" class="row-check" value="{{ ad.ad_archive_id }}" aria-label="Select ad {{ ad.ad_archive_id }}"></td>
+          <td><a class="mono row-link" href="/ad-vault/{{ ad.ad_archive_id }}">{{ ad.ad_archive_id }}</a></td>
+          <td>{{ ad.page_name or '—' }}</td>
+          <td>{{ ad.country or '—' }}</td>
+          <td class="mono muted-sm">{{ ad.verified_at|replace('T',' ') or 'Never' }}</td>
+          <td>{{ badge(ad.verification_label, ad.verification_tone) }}</td>
+          <td class="muted-sm">Meta Ad Library</td>
+          <td>
+            <button type="button" class="btn btn-small btn-ghost" data-verify="{{ ad.ad_archive_id }}" data-verify-scope="single">{{ 'Re-verify' if ad.verified_at else 'Verify' }}</button>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="table-foot">
+    <span class="muted-sm">{{ total }} advertisement{% if total != 1 %}s{% endif %} in this state</span>
+    <a class="text-link" href="/ad-vault?verification={{ tab }}">Open in Ad Library {{ icon('chevron') }}</a>
+  </div>
+  {% else %}
+    {{ empty('Nothing in this state', 'No advertisement currently matches this verification filter.', '/ad-vault', 'Browse Ad Library') }}
+  {% endif %}
+</section>
+
+<section class="card">
+  <header class="card-head">
+    <div><h2>Evidence ledger</h2><p>Newest verification attempts, including the ones that could not prove anything.</p></div>
+    <span class="badge badge-neutral">{{ records|length }} shown</span>
+  </header>
+  {% if records %}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>Checked</th><th>Ad ID</th><th>Advertiser</th><th>Outcome</th><th>Method</th><th>Response</th><th>Detail</th></tr></thead>
+      <tbody>
+      {% for row in records %}
+        <tr>
+          <td class="mono muted-sm">{{ row.checked_at|replace('T',' ') }}</td>
+          <td><a class="mono row-link" href="/ad-vault/{{ row.ad_archive_id }}">{{ row.ad_archive_id }}</a></td>
+          <td>{{ row.page_name or '—' }}</td>
+          <td>{{ badge(row.label, row.tone) }}</td>
+          <td class="muted-sm">{{ row.method|replace('_',' ') }}</td>
+          <td class="mono">{{ row.response_status or '—' }}</td>
+          <td class="muted-sm clamp-2">{{ row.error or row.request_outcome|replace('_',' ') }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    {{ empty('No evidence recorded', 'Run a verification to start the evidence ledger.', '', '') }}
+  {% endif %}
+</section>
+{% endblock %}
+{% block js %}<script>window.IntelPage.initVerification && window.IntelPage.initVerification();
+document.getElementById('continueVerifying') && document.getElementById('continueVerifying').addEventListener('click', function(){ var b=document.getElementById('verifyPending'); if(b) b.click(); });
+</script>{% endblock %}

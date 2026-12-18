@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon %}
+{% block title %}Not found · Ad Intelligence{% endblock %}
+{% block page_id %}notfound{% endblock %}
+{% block body %}
+<section class="empty-page">
+  <span class="empty-mark" aria-hidden="true">{{ icon('search') }}</span>
+  <h1>That record is not in this workspace</h1>
+  <p>The advertisement ID may be invalid, or the record may not have been collected yet.</p>
+  <div class="row-actions">
+    <a class="btn btn-primary" href="/ad-vault">Open Ad Library</a>
+    <a class="btn btn-ghost" href="/harvest">Harvest from Meta</a>
+  </div>
+</section>
+{% endblock %}

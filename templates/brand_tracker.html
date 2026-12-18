@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Brand Tracker · Ad Intelligence{% endblock %}
+{% block page_heading %}Brand Tracker{% endblock %}
+{% block body %}
+<section class="card">
+  <div class="section-head"><div><p class="section-kicker">MONITOR</p><h2>Tracked brands</h2></div></div>
+  <div class="row-actions"><input id="pageInput" placeholder="page_id" style="flex:1"><input id="nameInput" placeholder="page name" style="flex:1"><button class="btn btn-primary" id="trackBtn">Track</button></div>
+  <div class="table-wrap" style="margin-top:12px"><table class="data-table"><thead><tr><th>Page</th><th>Name</th><th>Created</th></tr></thead><tbody id="rows"></tbody></table></div>
+</section>
+<script>
+async function load(){const r=await fetch('/api/v1/brand-tracker');const j=await r.json();const tb=document.getElementById('rows');tb.innerHTML='';(j.brands||[]).forEach(b=>{const tr=document.createElement('tr');tr.innerHTML=`<td>${b.page_id}</td><td>${b.page_name}</td><td>${b.created_at}</td>`;tb.appendChild(tr);});}
+document.getElementById('trackBtn').addEventListener('click', async ()=>{const page_id=document.getElementById('pageInput').value;const page_name=document.getElementById('nameInput').value;await fetch('/api/v1/brand-tracker',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({page_id,page_name})});load();});
+load();
+</script>
+{% endblock %}

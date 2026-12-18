@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, badge, empty %}
+{% block title %}Competitors · Ad Intelligence{% endblock %}
+{% block page_id %}competitors{% endblock %}
+{% block body %}
+<div class="page-head">
+  <div>
+    <h1>Competitors — Brand Leaderboard</h1>
+    <p class="page-sub">Brands ranked by active verified ads and scaling score. Use this list to see who is spending the most right now.</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-primary btn-small" href="/research">{{ icon('plus') }}<span>Start New Research</span></a>
+  </div>
+</div>
+
+<section class="kpi-grid kpi-grid-4" aria-label="Competitor summary">
+  <article class="kpi-card"><span class="kpi-label">Brands Tracked</span><b class="kpi-value">{{ totals.competitors }}</b><span class="kpi-sub">{{ totals.verified_competitors }} with a verified ad</span></article>
+  <article class="kpi-card"><span class="kpi-label">Ads Discovered</span><b class="kpi-value">{{ totals.ads }}</b><span class="kpi-sub">{{ totals.unverified }} still pending</span></article>
+  <article class="kpi-card is-ok"><span class="kpi-label">Active Winning Ads</span><b class="kpi-value">{{ totals.active }}</b><span class="kpi-sub">Confirmed active on Meta</span></article>
+  <article class="kpi-card"><span class="kpi-label">Verified Shopify Stores</span><b class="kpi-value">{{ totals.shopify_stores or 0 }}</b><span class="kpi-sub">Confirmed storefronts</span></article>
+</section>
+
+<form class="toolbar-card" method="get" action="/competitors" role="search">
+  <div class="search-wrap">
+    {{ icon('search', 'search-glyph') }}
+    <label class="sr-only" for="competitorSearch">Search brands</label>
+    <input class="input input-search" id="competitorSearch" type="search" name="q" value="{{ filters.q }}" placeholder="Brand name, website or page ID…">
+  </div>
+  <label class="sr-only" for="competitorCountry">Country</label>
+  <input class="input" id="competitorCountry" name="country" maxlength="2" value="{{ filters.country }}" placeholder="Country (US)">
+  <label class="sr-only" for="competitorSort">Sort</label>
+  <select class="select" id="competitorSort" name="sort">
+    {% for value, label in [('scaling','Scaling score'),('ads','Most ads'),('verified','Most verified'),('recent','Recently seen'),('name','Name A–Z')] %}
+    <option value="{{ value }}" {{ 'selected' if filters.sort == value else '' }}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <button class="btn btn-secondary btn-small" type="submit">{{ icon('filter') }}<span>Apply</span></button>
+</form>
+
+<section class="panel" aria-live="polite">
+  <div class="panel-head">
+    <div><h2>Ranked leaderboard</h2><p class="muted-sm">Expand a brand to preview its ads. Days running uses the Meta launch date when Meta confirms it.</p></div>
+    <span class="badge badge-neutral">{{ total }} brand(s)</span>
+  </div>
+  {% if data.competitors %}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr><th>#</th><th>Brand</th><th>Website</th><th class="num">Active Ads</th><th class="num">Scaling Score</th><th>Shopify</th><th>Lifecycle</th><th>Actions</th></tr>
+      </thead>
+      <tbody>
+      {% for c in data.competitors %}
+        <tr>
+          <td class="mono">{{ filters.offset + loop.index }}</td>
+          <td>
+            <a class="row-link" href="/competitors/{{ c.competitor_key }}">{{ c.advertiser or 'Unknown advertiser' }}</a>
+            <div class="ad-page-meta">{{ c.country or '—' }}</div>
+          </td>
+          <td class="muted-sm">{{ c.domain or '—' }}</td>
+          <td class="num">{{ c.ads_active }}</td>
+          <td class="num"><span class="badge badge-ok">{{ c.scaling_score }}</span></td>
+          <td>{% if c.shopify_detected %}{{ badge('Shopify', 'ok') }}{% else %}<span class="muted-sm">—</span>{% endif %}</td>
+          <td>{{ badge(c.lifecycle.label, c.lifecycle.tone) }}{% if c.lifecycle.days_live is not none %} <span class="muted-sm">{{ c.lifecycle.days_live }} d</span>{% endif %}</td>
+          <td>
+            <div class="row-actions">
+              <a class="btn btn-small btn-secondary" href="/competitors/{{ c.competitor_key }}">Open</a>
+            </div>
+          </td>
+        </tr>
+        <tr class="expand-row">
+          <td colspan="8">
+            <details class="row-details">
+              <summary>Ads preview ({{ c.ads|length }} of {{ c.ads_discovered }})</summary>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead><tr><th>Ad</th><th>Launched</th><th>Days live</th><th>Status</th><th></th></tr></thead>
+                  <tbody>
+                  {% for ad in c.ads %}
+                    <tr>
+                      <td class="clamp-2">{{ ad.headline or ad.ad_text or '—' }}</td>
+                      <td class="muted-sm">{{ ad.launch_date or '—' }}</td>
+                      <td>{{ ad.days_live if ad.days_live is not none else '—' }}</td>
+                      <td>{{ badge(ad.verification_status|replace('_',' ')|title, 'ok' if ad.verification_status == 'META_VERIFIED' else 'warn') }}</td>
+                      <td>
+                        <div class="row-actions">
+                          <a class="btn btn-small btn-ghost" href="/discovery/{{ ad.id }}">Open</a>
+                          {% if ad.meta_url %}<a class="btn btn-small btn-secondary" href="{{ ad.meta_url }}" target="_blank" rel="noopener noreferrer">View Live on Meta ↗</a>{% endif %}
+                        </div>
+                      </td>
+                    </tr>
+                  {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <nav class="pagination" aria-label="Competitor pagination">
+    <a class="btn btn-ghost btn-small {{ 'is-disabled' if filters.offset <= 0 else '' }}" href="{{ url_for('competitors_page', q=filters.q, country=filters.country, status=filters.status, sort=filters.sort, limit=filters.limit, offset=[filters.offset - filters.limit, 0]|max) }}">Previous</a>
+    <span class="page-label">Page {{ (filters.offset // filters.limit) + 1 }} of {{ ((total - 1) // filters.limit + 1) if total else 1 }}</span>
+    <a class="btn btn-ghost btn-small {{ 'is-disabled' if filters.offset + filters.limit >= total else '' }}" href="{{ url_for('competitors_page', q=filters.q, country=filters.country, status=filters.status, sort=filters.sort, limit=filters.limit, offset=filters.offset + filters.limit) }}">Next</a>
+  </nav>
+  {% else %}
+  {{ empty('No brands match these filters', 'Clear the filters or start a new research.', '/research', 'Start New Research') }}
+  {% endif %}
+</section>
+{% endblock %}

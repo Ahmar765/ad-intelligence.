@@ -1,0 +1,16 @@
+.venv/
+.tools/
+.cache/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+data/
+results/
+work/
+run_artifact/
+.thumb_cache/
+.env
+.env.*
+!.env.example
+*.zip
+*.log

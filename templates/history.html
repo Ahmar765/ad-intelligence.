@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, badge, empty %}
+{% block title %}History · Ad Intelligence{% endblock %}
+{% block page_id %}history{% endblock %}
+{% block body %}
+<div class="page-head">
+  <div>
+    <h1>Job History</h1>
+    <p class="page-sub">Discovery and Meta verification jobs, with the parameters used and the results actually recorded.</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-ghost btn-small" href="/api/v1/intel/export/jobs?format=csv">{{ icon('download') }}<span>Jobs CSV</span></a>
+    <a class="btn btn-primary btn-small" href="/discover">{{ icon('plus') }}<span>New discovery</span></a>
+  </div>
+</div>
+
+<section class="kpi-grid kpi-grid-4">
+  <article class="kpi-card"><span class="kpi-label">All jobs</span><b class="kpi-value">{{ summary.total }}</b><span class="kpi-sub">{{ summary.discovery }} discovery · {{ summary.queue_verification }} queue verification</span></article>
+  <article class="kpi-card"><span class="kpi-label">Meta records queried</span><b class="kpi-value">{{ summary.queried }}</b><span class="kpi-sub">Rows returned across harvests</span></article>
+  <article class="kpi-card is-bad"><span class="kpi-label">Failed jobs</span><b class="kpi-value">{{ summary.failed }}</b><span class="kpi-sub">Reported honestly, never hidden</span></article>
+  <article class="kpi-card"><span class="kpi-label">Filtered results</span><b class="kpi-value">{{ total }}</b><span class="kpi-sub">Matching the filters below</span></article>
+</section>
+
+<section class="card">
+  <form class="filters-bar" method="get" action="/history">
+    <div class="field">
+      <label for="kindFilter">Job type</label>
+      <select class="select" id="kindFilter" name="kind">
+        {% for value, label in [('all','All jobs'),('discovery','Discovery'),('queue_verify','Meta verification queue'),('harvest','Legacy Meta harvest'),('verify','Legacy verification')] %}
+        <option value="{{ value }}" {{ 'selected' if kind == value else '' }}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="statusFilter">Status</label>
+      <select class="select" id="statusFilter" name="status">
+        {% for value, label in [('all','Any status'),('completed','Completed'),('running','Running'),('failed','Failed'),('cancelled','Cancelled')] %}
+        <option value="{{ value }}" {{ 'selected' if status == value else '' }}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="fromFilter">From</label>
+      <input class="input" type="date" id="fromFilter" name="from" value="{{ date_from }}">
+    </div>
+    <div class="field">
+      <label for="toFilter">To</label>
+      <input class="input" type="date" id="toFilter" name="to" value="{{ date_to }}">
+    </div>
+    <div class="field">
+      <label for="countryFilter">Country</label>
+      <input class="input" id="countryFilter" name="country" maxlength="3" value="{{ country }}" placeholder="US">
+    </div>
+    <div class="form-actions">
+      <button type="submit" class="btn btn-secondary btn-small">Apply</button>
+      <a class="text-button" href="/history">Reset</a>
+    </div>
+  </form>
+
+  {% if jobs %}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr><th>Job</th><th>Type</th><th>Status</th><th>Started</th><th>Ended</th><th class="num">Queried</th><th class="num">New</th><th class="num">Verified</th><th></th></tr>
+      </thead>
+      <tbody>
+      {% for job in jobs %}
+        <tr>
+          <td class="mono">{{ job.id }}</td>
+          <td>{{ {'harvest':'Meta harvest','verify':'Meta verification','discovery':'Discovery','queue_verify':'Meta verification queue'}.get(job.kind, job.kind|replace('_',' ')|title) }}</td>
+          <td>{{ badge(job.status|capitalize, {'running':'warn','queued':'warn','completed':'ok','failed':'bad','cancelled':'neutral'}.get(job.status,'neutral')) }}</td>
+          <td class="mono muted-sm">{{ job.started|replace('T',' ') }}</td>
+          <td class="mono muted-sm">{{ job.ended|replace('T',' ') or '—' }}</td>
+          <td class="num">{{ job.records_queried }}</td>
+          <td class="num">{{ job.new_ads }}</td>
+          <td class="num">{{ job.records_verified }}</td>
+          <td><button type="button" class="text-button" data-job="{{ job.id }}">Details</button></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    {{ empty('No jobs match these filters', 'Adjust the filters or start a discovery.', '/discover', 'Discover ads') }}
+  {% endif %}
+</section>
+{% endblock %}
+{% block js %}<script>window.IntelPage.initHistory && window.IntelPage.initHistory();</script>{% endblock %}

@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, badge, empty %}
+{% block title %}{{ competitor.advertiser }} · Competitor{% endblock %}
+{% block page_id %}competitors{% endblock %}
+{% block body %}
+<div class="page-head">
+  <div>
+    <h1>{{ competitor.advertiser or 'Unknown advertiser' }}</h1>
+    <p class="page-sub">{{ competitor.competitor_key }} · {{ competitor.sources|join(', ') or 'no source' }} · {{ competitor.countries|join(', ') or 'no country' }}</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-ghost btn-small" href="/competitors">{{ icon('chevron', 'flip') }}<span>All competitors</span></a>
+    {% if competitor.domain %}<a class="btn btn-ghost btn-small" href="https://{{ competitor.domain }}" target="_blank" rel="noopener noreferrer">{{ icon('external') }}<span>Website</span></a>{% endif %}
+  </div>
+</div>
+
+<section class="kpi-grid kpi-grid-4">
+  <article class="kpi-card"><span class="kpi-label">Ads discovered</span><b class="kpi-value">{{ competitor.ads_discovered }}</b><span class="kpi-sub">All sources</span></article>
+  <article class="kpi-card is-ok"><span class="kpi-label">Verified active</span><b class="kpi-value">{{ competitor.ads_active }}</b><span class="kpi-sub">Meta reports active</span></article>
+  <article class="kpi-card"><span class="kpi-label">Verified inactive</span><b class="kpi-value">{{ competitor.ads_inactive }}</b><span class="kpi-sub">Ended on Meta</span></article>
+  <article class="kpi-card is-warn"><span class="kpi-label">Unverified</span><b class="kpi-value">{{ competitor.ads_unverified }}</b><span class="kpi-sub">Not proof — kept as candidates</span></article>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <div><h2>Identity and lifecycle</h2><p class="muted-sm">Launch dates come from Meta when Meta confirms them; otherwise the source-observed date is labelled.</p></div>
+    {{ badge(competitor.lifecycle.label, competitor.lifecycle.tone) }}
+  </div>
+  <dl class="mini-list">
+    <div><dt>Facebook Page ID</dt><dd class="mono">{{ competitor.page_id or 'NOT AVAILABLE' }}</dd></div>
+    <div><dt>Website</dt><dd>{{ competitor.domain or 'unknown' }}</dd></div>
+    <div><dt>Country</dt><dd>{{ competitor.country or 'unknown' }}</dd></div>
+    <div><dt>First seen</dt><dd class="mono">{{ competitor.first_seen|replace('T',' ') or '—' }}</dd></div>
+    <div><dt>Last seen</dt><dd class="mono">{{ competitor.last_seen|replace('T',' ') or '—' }}</dd></div>
+    <div><dt>Earliest launch</dt><dd class="mono">{{ competitor.earliest_launch or '—' }}</dd></div>
+    <div><dt>Latest launch</dt><dd class="mono">{{ competitor.latest_launch or '—' }}</dd></div>
+    <div><dt>Shopify detected</dt><dd>{{ 'yes' if competitor.shopify_detected else 'not confirmed' }}</dd></div>
+  </dl>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <div><h2>Ads and evidence</h2><p class="muted-sm">Every row keeps its source. Only a Meta Ad ID with a stored match enters the verified library.</p></div>
+    <span class="badge badge-neutral">{{ competitor.ads|length }} ad(s)</span>
+  </div>
+  {% if competitor.ads %}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>Creative</th><th>Ad</th><th>Meta Ad ID</th><th>Launched</th><th>Days live</th><th>Status</th><th>Evidence</th><th></th></tr></thead>
+      <tbody>
+      {% for ad in competitor.ads %}
+        <tr>
+          <td class="col-media">
+            <a class="ad-table-thumb" href="/discovery/{{ ad.id }}">
+              {% if ad.media_url and '://video' not in ad.media_url %}<img src="{{ ad.media_url }}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.innerHTML='<svg class=&quot;ic&quot;><use href=&quot;#ic-image&quot;/></svg>'">{% else %}{{ icon('image') }}{% endif %}
+            </a>
+          </td>
+          <td><a class="row-link" href="/discovery/{{ ad.id }}">{{ ad.headline or ad.advertiser or 'Advertisement' }}</a>
+            <div class="ad-page-meta clamp-2">{{ ad.ad_text or '—' }}</div></td>
+          <td class="mono">{{ ad.meta_ad_id or 'META AD ID NOT AVAILABLE' }}</td>
+          <td class="mono muted-sm">{{ ad.launch_date or '—' }}<div class="muted-sm">{{ ad.launch_source|replace('_',' ') }}</div></td>
+          <td class="mono">{{ ad.days_live if ad.days_live is not none else '—' }}</td>
+          <td>{{ badge(ad.verification_status|replace('_',' ')|title, 'ok' if ad.verification_status == 'META_VERIFIED' else ('bad' if ad.verification_status in ['UNMATCHED','VERIFICATION_FAILED','SOURCE_UNAVAILABLE','RATE_LIMITED'] else 'warn')) }}
+            {% if ad.confidence %}<div class="mono muted-sm">{{ '%.2f'|format(ad.confidence) }}</div>{% endif %}</td>
+          <td class="muted-sm">
+            {% if ad.evidence %}
+              {{ ad.evidence.method or '—' }}<div class="mono">{{ ad.evidence.checked_at|replace('T',' ') }}</div>
+              <div class="muted-sm">{{ ad.evidence.signals|length }} signal(s) · {{ ad.evidence.response_status or '—' }}</div>
+            {% else %}No check recorded{% endif %}
+          </td>
+          <td>
+            <div class="row-actions">
+              <a class="btn btn-small btn-ghost" href="/discovery/{{ ad.id }}">Details</a>
+              {% if ad.meta_url %}<a class="icon-btn" href="{{ ad.meta_url }}" target="_blank" rel="noopener noreferrer" title="Meta proof">{{ icon('external') }}</a>{% endif %}
+              {% if ad.landing_url %}<a class="icon-btn" href="{{ ad.landing_url }}" target="_blank" rel="noopener noreferrer" title="Landing page">{{ icon('globe') }}</a>{% endif %}
+            </div>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  {{ empty('No ads for this competitor', 'The competitor row exists in history; its ads no longer match the identity key.', '/competitors', 'All competitors') }}
+  {% endif %}
+</section>
+{% endblock %}

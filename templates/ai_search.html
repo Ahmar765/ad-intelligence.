@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Magic AI · Ad Intelligence{% endblock %}
+{% block page_heading %}Magic AI Search{% endblock %}
+{% block body %}
+<section class="card">
+  <div class="section-head"><div><p class="section-kicker">MAGIC AI</p><h2>Research assistant</h2><p>Local heuristic search; uses Ollama if available.</p></div></div>
+  <div class="row-actions"><input id="qInput" placeholder="skincare ads" style="flex:1"><button class="btn btn-primary" id="searchBtn">Search</button></div>
+  <pre class="log" id="summary" style="margin-top:12px">No result yet.</pre>
+</section>
+<script>
+document.getElementById('searchBtn').addEventListener('click', async ()=>{
+  const query=document.getElementById('qInput').value;
+  const res=await fetch('/api/v1/ai/search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query})});
+  const json=await res.json();
+  document.getElementById('summary').textContent=json.summary||JSON.stringify(json);
+});
+</script>
+{% endblock %}

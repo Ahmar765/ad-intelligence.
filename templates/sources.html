@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, badge, empty %}
+{% block title %}Sources · Ad Intelligence{% endblock %}
+{% block page_id %}sources{% endblock %}
+{% block body %}
+<div class="page-head">
+  <div>
+    <h1>Sources</h1>
+    <p class="page-sub">Every connector reports its real access state. A gated source is never simulated, and a rate limit pauses only that provider.</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-ghost btn-small" href="/api/providers">{{ icon('database') }}<span>Providers API</span></a>
+    <a class="btn btn-ghost btn-small" href="/api/providers/health">{{ icon('shield') }}<span>Health API</span></a>
+    <a class="btn btn-primary btn-small" href="/research">{{ icon('plus') }}<span>New research</span></a>
+  </div>
+</div>
+
+<section class="kpi-grid kpi-grid-4">
+  <article class="kpi-card"><span class="kpi-label">Connectors</span><b class="kpi-value">{{ providers|length }}</b><span class="kpi-sub">{{ providers|selectattr('status','equalto','AVAILABLE')|list|length }} available now</span></article>
+  <article class="kpi-card"><span class="kpi-label">Workflow backend</span><b class="kpi-value">{{ backend }}</b><span class="kpi-sub">Typed state graph</span></article>
+  <article class="kpi-card"><span class="kpi-label">Discovery rate</span><b class="kpi-value">{{ throughput.ads_per_minute }}</b><span class="kpi-sub">ads/min over {{ throughput.window_minutes }} min · {{ throughput.ads_last_hour }} in the last hour</span></article>
+  <article class="kpi-card"><span class="kpi-label">Queue depth</span><b class="kpi-value">{{ throughput.queue_depth }}</b><span class="kpi-sub">{{ throughput.failed }} failed · Stage 2 concurrency {{ throughput.verify_concurrency }}</span></article>
+  <article class="kpi-card"><span class="kpi-label">Proxy transport</span><b class="kpi-value">{{ 'On' if proxy.enabled else 'Off' }}</b><span class="kpi-sub">{{ proxy.mode }}</span></article>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <div><h2>Capacity and throughput</h2><p class="muted-sm">Live numbers from this workspace only. Rate is measured, not estimated.</p></div>
+    {{ badge('Stage 1 running' if throughput.discovery_running else 'Stage 1 idle', 'warn' if throughput.discovery_running else 'neutral') }}
+  </div>
+  <dl class="mini-list">
+    <div><dt>Ads per minute</dt><dd class="mono">{{ throughput.ads_per_minute }} ({{ throughput.window_minutes }} min window)</dd></div>
+    <div><dt>Ads in last hour</dt><dd class="mono">{{ throughput.ads_last_hour }}</dd></div>
+    <div><dt>Stored candidates</dt><dd class="mono">{{ throughput.ads_total }}</dd></div>
+    <div><dt>Queue depth</dt><dd class="mono">{{ throughput.queue_depth }} pending</dd></div>
+    <div><dt>Stage 2 workers</dt><dd class="mono">{{ throughput.verify_concurrency }}</dd></div>
+    <div><dt>Verification running</dt><dd>{{ 'yes' if throughput.verification_running else 'no' }}</dd></div>
+    <div><dt>Proxy transport</dt><dd>{{ throughput.proxy_mode }} · credentials never shown</dd></div>
+  </dl>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <div><h2>Connector catalogue</h2><p class="muted-sm">Access method, coverage, documented limits and stored totals come from the connector itself.</p></div>
+  </div>
+  <div class="provider-grid">
+    {% for provider in providers %}
+    <article class="provider-card">
+      <div class="provider-top">
+        <span class="provider-name">{{ provider.name }}</span>
+        {{ badge(provider.status_label, provider.tone) }}
+      </div>
+      <p class="provider-note">{{ provider.notes }}</p>
+      <dl class="mini-list">
+        <div><dt>Access</dt><dd>{{ provider.access_method }}</dd></div>
+        <div><dt>Coverage</dt><dd>{{ provider.countries }}</dd></div>
+        <div><dt>Rate limit</dt><dd>{{ provider.rate_limit or 'provider documented quota' }}</dd></div>
+        <div><dt>Capabilities</dt><dd>{{ provider.capabilities|join(', ') }}</dd></div>
+        <div><dt>Stored</dt><dd>{{ provider.discovered }} candidates · {{ provider.verified }} verified</dd></div>
+        <div><dt>Last run</dt><dd class="mono">{{ (provider.last_run.ended if provider.last_run else '')|replace('T',' ') or '—' }}</dd></div>
+      </dl>
+      {% if provider.docs_url %}<a class="text-link" href="{{ provider.docs_url }}" target="_blank" rel="noopener noreferrer">Official documentation {{ icon('external') }}</a>{% endif %}
+    </article>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <div><h2>Provider health and circuit state</h2><p class="muted-sm">A provider opens its circuit after a rate limit or repeated failure and retries after the cooldown.</p></div>
+    <span class="badge badge-neutral">Cooldown {{ 15 }} min default</span>
+  </div>
+  {% if health %}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>Provider</th><th>Circuit</th><th>Last status</th><th class="num">Latency</th><th>Paused until</th><th>Last checked</th><th>Error</th></tr></thead>
+      <tbody>
+      {% for row in health %}
+        <tr>
+          <td>{{ row.provider_id }}</td>
+          <td>{{ badge(row.state, 'bad' if row.state == 'OPEN' else 'ok') }}</td>
+          <td>{{ row.last_status or '—' }}</td>
+          <td class="num mono">{{ row.last_latency_ms }} ms</td>
+          <td class="mono muted-sm">{{ row.open_until|replace('T',' ') or '—' }}</td>
+          <td class="mono muted-sm">{{ row.last_checked|replace('T',' ') or '—' }}</td>
+          <td class="muted-sm clamp-2">{{ row.last_error or '—' }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted-sm">No provider call is recorded yet. The first discovery writes health rows.</p>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <div><h2>Residential proxy</h2><p class="muted-sm">The proxy is a network transport only. It does not remove Meta rate limits, and it is never used to evade access rules.</p></div>
+    {{ badge('Enabled' if proxy.enabled else 'Disabled', 'ok' if proxy.enabled else 'neutral') }}
+  </div>
+  <dl class="mini-list">
+    <div><dt>Host / port</dt><dd class="mono">{{ proxy.host ~ ':' ~ proxy.port if proxy.configured else 'not configured' }}</dd></div>
+    <div><dt>Credentials set</dt><dd>{{ 'yes (never shown)' if proxy.username_set and proxy.password_set else 'no' }}</dd></div>
+    <div><dt>Endpoints</dt><dd class="mono">{{ proxy.endpoints }}</dd></div>
+    <div><dt>Transfer budget</dt><dd>{{ proxy.budget_mb ~ ' MB' if proxy.budget_mb else 'not set' }}</dd></div>
+    <div><dt>Connection mode</dt><dd>{{ proxy.mode }}</dd></div>
+  </dl>
+  <p class="muted-sm">Set the proxy through environment variables: PROXY_ENABLED, PROXY_HOST, PROXY_PORT, PROXY_USERNAME, PROXY_PASSWORD. Credentials are never returned by an API or written to a log.</p>
+  <div class="row-actions" style="margin-top:12px">
+    <button type="button" class="btn btn-secondary btn-small" id="proxyTest">{{ icon('shield') }}<span>Test proxy connection</span></button>
+    <span class="muted-sm" id="proxyResult" hidden></span>
+  </div>
+</section>
+{% endblock %}
+{% block js %}<script>window.IntelPage.initSources && window.IntelPage.initSources();</script>{% endblock %}

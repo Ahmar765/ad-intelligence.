@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Landers · Ad Intelligence{% endblock %}
+{% block page_heading %}Landing Pages{% endblock %}
+{% block body %}
+<section class="card">
+  <div class="section-head"><div><p class="section-kicker">LANDERS</p><h2>Analyze a landing page</h2><p>Safe URL fetch with SSRF protection.</p></div></div>
+  <div class="row-actions"><input id="urlInput" placeholder="https://example.com" style="flex:1"><button class="btn btn-primary" id="analyzeBtn">Analyze</button></div>
+  <pre class="log" id="result" style="margin-top:12px">No result yet.</pre>
+</section>
+<script>
+document.getElementById('analyzeBtn').addEventListener('click', async ()=>{
+  const url=document.getElementById('urlInput').value;
+  const res=await fetch('/api/v1/landers/analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url})});
+  const json=await res.json();
+  document.getElementById('result').textContent=JSON.stringify(json,null,2);
+});
+</script>
+{% endblock %}

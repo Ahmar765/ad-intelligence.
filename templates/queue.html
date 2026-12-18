@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, badge, empty %}
+{% block title %}Verification Queue · Ad Intelligence{% endblock %}
+{% block page_id %}queue{% endblock %}
+{% block body %}
+<div class="page-head">
+  <div>
+    <h1>Verification Queue</h1>
+    <p class="page-sub">Stage 2 compares each candidate with Meta's own records. Only exact identity plus corroborating evidence can enter the verified library.</p>
+  </div>
+  <div class="page-actions">
+    <button type="button" class="btn btn-ghost btn-small" id="queueRetryFailed">{{ icon('refresh') }}<span>Retry failed</span></button>
+    <a class="btn btn-ghost btn-small" href="/api/v1/intel/export/evidence?format=csv">{{ icon('download') }}<span>Evidence CSV</span></a>
+  </div>
+</div>
+
+<section class="kpi-grid kpi-grid-4" aria-label="Queue summary">
+  <article class="kpi-card is-warn"><span class="kpi-label">Pending</span><b class="kpi-value" id="queuePending">{{ summary.pending }}</b><span class="kpi-sub">Awaiting a Meta lookup</span></article>
+  <article class="kpi-card"><span class="kpi-label">Needs review</span><b class="kpi-value">{{ summary.review }}</b><span class="kpi-sub">Match candidate / review</span></article>
+  <article class="kpi-card is-bad"><span class="kpi-label">Failed or unavailable</span><b class="kpi-value">{{ summary.failed }}</b><span class="kpi-sub">Retryable, never deleted</span></article>
+  <article class="kpi-card is-ok"><span class="kpi-label">Verified</span><b class="kpi-value">{{ summary.verified }}</b><span class="kpi-sub">Meta proof recorded</span></article>
+</section>
+
+<div class="tabs" role="tablist" aria-label="Queue state">
+  {% for key, label in [('pending','Pending'),('candidate','Match candidates'),('review','Review required'),('failed','Failed'),('unmatched','Unmatched'),('verified','Verified'),('all','All')] %}
+  <a role="tab" aria-selected="{{ 'true' if tab == key else 'false' }}" class="tab {{ 'is-on' if tab == key else '' }}" href="/queue?tab={{ key }}{% if q %}&q={{ q|urlencode }}{% endif %}">{{ label }}
+    {% if key == 'pending' %}<em>{{ summary.pending }}</em>{% elif key == 'failed' %}<em>{{ summary.failed }}</em>{% elif key == 'unmatched' %}<em>{{ summary.unmatched }}</em>{% endif %}
+  </a>
+  {% endfor %}
+</div>
+
+{% if rows %}
+<form id="queueForm">
+  <div class="bulk-bar" id="queueBulkBar" hidden>
+    <span class="mono" id="queueBulkCount">0 selected</span>
+    <button type="button" class="btn btn-primary btn-small" id="queueVerifySelected">{{ icon('shield') }}<span>Verify selected</span></button>
+    <a class="btn btn-ghost btn-small" id="queueExportSelected" href="#">{{ icon('download') }}<span>Export selected</span></a>
+    <button type="button" class="text-button" id="queueClear">Clear</button>
+  </div>
+  <section class="panel">
+    <div class="table-wrap">
+      <table class="data-table queue-table">
+        <thead>
+          <tr><th class="col-check"><input type="checkbox" id="queueSelectAll" aria-label="Select all rows"></th><th>Candidate</th><th>Source</th><th>Country</th><th>Attempts</th><th>State</th><th>Last error</th><th>Updated</th><th></th></tr>
+        </thead>
+        <tbody>
+        {% for row in rows %}
+          <tr>
+            <td><input type="checkbox" class="queue-check" value="{{ row.id }}" aria-label="Select {{ row.advertiser or row.id }}"></td>
+            <td><a class="row-link" href="/discovery/{{ row.id }}">{{ row.advertiser or 'Unknown advertiser' }}</a><div class="ad-page-meta mono">{{ row.source_ad_id }}</div></td>
+            <td><span class="badge badge-neutral">{{ row.source }}</span></td>
+            <td>{{ row.country or '—' }}</td>
+            <td class="mono">{{ row.attempts }}</td>
+            <td>{{ badge(row.status_label, row.status_tone) }}</td>
+            <td class="muted-sm clamp-2">{{ row.queue_error or '—' }}</td>
+            <td class="muted-sm">{{ (row.queue_updated_at or row.updated_at)|replace('T',' ') }}</td>
+            <td><a class="icon-btn" href="/discovery/{{ row.id }}" title="Open evidence" aria-label="Open evidence">{{ icon('chevron') }}</a></td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</form>
+{% else %}
+{{ empty('Nothing in this queue state', 'Run a discovery or choose another tab. Verified candidates move to the Verified Library.', '/discover', 'Discover ads') }}
+{% endif %}
+
+<section class="panel" aria-labelledby="evidenceTitle">
+  <div class="panel-head">
+    <div><h2 id="evidenceTitle">How a decision is made</h2><p class="muted-sm">Every attempt stores its signals and outcome, including failures.</p></div>
+  </div>
+  <ol class="rule-list">
+    <li><b>Exact Meta ad ID</b> confirms identity at the highest confidence.</li>
+    <li><b>Page ID or exact advertiser</b> must be supported by at least two corroborating signals: copy, headline, landing domain or creative similarity.</li>
+    <li><b>Brand similarity alone never verifies</b> a candidate; it can only reach review.</li>
+    <li><b>Missing results and failed requests</b> are preserved as unmatched or unavailable, never as proof of deletion.</li>
+  </ol>
+</section>
+{% endblock %}
+{% block js %}<script>window.IntelPage.initQueue && window.IntelPage.initQueue();</script>{% endblock %}
