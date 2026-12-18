@@ -749,6 +749,9 @@ if __name__ == "__main__":
     try:
         import waitress
 
-        waitress.serve(app, host=host, port=port, threads=8)
+        # Railway terminates HTTPS before Waitress, which clears proxy headers.
+        # Set the external scheme here so origin checks and Secure cookies agree.
+        waitress.serve(app, host=host, port=port, threads=8,
+                       url_scheme="https" if os.environ.get("RAILWAY_ENVIRONMENT_ID") else "http")
     except ImportError:
         app.run(host=host, port=port, threaded=True)
